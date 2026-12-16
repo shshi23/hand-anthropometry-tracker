@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 
-TIME_COLUMN = "camera_timestamp_ns"
+TIME_COLUMN = "camera_cfr_ns"
 
 LANDMARK_REQUIRED_COLUMNS = {
     "camera",
@@ -257,6 +257,8 @@ def calculate_landmark_velocities(
         "camera",
         "source_frame_index",
         TIME_COLUMN,
+        "camera_timestamp_ns",
+        "session_slot",
         "hand_index",
         "landmark_id",
         "x_px",
@@ -334,6 +336,8 @@ def calculate_angular_dynamics(
                     else np.nan
                 ),
                 TIME_COLUMN: calculated[TIME_COLUMN],
+                "camera_timestamp_ns": calculated["camera_timestamp_ns"] if "camera_timestamp_ns" in calculated.columns else np.nan,
+                "session_slot": calculated["session_slot"] if "session_slot" in calculated.columns else np.nan,
                 "joint_angle": angle_column,
                 "angle_deg": calculated[angle_column],
                 "angular_velocity_deg_s": calculated[
