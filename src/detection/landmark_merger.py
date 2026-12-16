@@ -51,6 +51,8 @@ def load_landmarks(path: Path) -> dict[int, dict[int, dict]]:
     required = {
         "frame_number",
         "timestamp_ns",
+        "cfr_ns",
+        "session_slot",
         "landmark_id",
         "hand_index",
         *LANDMARK_FIELDS,
@@ -163,12 +165,16 @@ def main() -> int:
     required_manifest_fields = {
         "sync_index",
         "reference_timestamp_ns",
+        "reference_cfr_ns",
+        "reference_session_slot",
     }
 
     for camera in CAMERAS:
         required_manifest_fields.update({
             f"{camera}_frame_index",
             f"{camera}_timestamp_ns",
+            f"{camera}_cfr_ns",
+            f"{camera}_session_slot",
             f"{camera}_delta_ms",
         })
 
@@ -187,6 +193,8 @@ def main() -> int:
         "camera",
         "source_frame_index",
         "camera_timestamp_ns",
+        "camera_cfr_ns",
+        "session_slot",
         "delta_ms",
         "frame_detected",
         "hand_index",
@@ -223,6 +231,8 @@ def main() -> int:
                 camera_timestamp_ns = int(
                     manifest[f"{camera}_timestamp_ns"]
                 )
+                camera_cfr_ns = int(manifest[f"{camera}_cfr_ns"])
+                session_slot = int(manifest[f"{camera}_session_slot"])
                 delta_ms = float(
                     manifest[f"{camera}_delta_ms"]
                 )
@@ -236,16 +246,22 @@ def main() -> int:
                 if detected:
                     # Check that the source timestamp agrees with
                     # the timestamp recorded in the manifest.
-                    actual_timestamp_ns = int(
-                        frame_landmarks[0]["timestamp_ns"]
-                    )
+                    actual_timestamp_ns = int(frame_landmarks[0]["timestamp_ns"])
+                    actual_cfr_ns = int(frame_landmarks[0]["cfr_ns"])
+                    actual_slot = int(frame_landmarks[0]["session_slot"])
 
-                    if actual_timestamp_ns != camera_timestamp_ns:
+                    if (actual_timestamp_ns != camera_timestamp_ns
+                            or actual_cfr_ns != camera_cfr_ns
+                            or actual_slot != session_slot):
                         timestamp_mismatches.append({
                             "camera": camera,
                             "frame_index": frame_index,
                             "manifest_timestamp_ns": camera_timestamp_ns,
                             "landmark_timestamp_ns": actual_timestamp_ns,
+                            "manifest_cfr_ns": camera_cfr_ns,
+                            "landmark_cfr_ns": actual_cfr_ns,
+                            "manifest_session_slot": session_slot,
+                            "landmark_session_slot": actual_slot,
                         })
 
                 else:
@@ -264,6 +280,8 @@ def main() -> int:
                         "camera": camera,
                         "source_frame_index": frame_index,
                         "camera_timestamp_ns": camera_timestamp_ns,
+                        "camera_cfr_ns": camera_cfr_ns,
+                        "session_slot": session_slot,
                         "delta_ms": delta_ms,
                         "frame_detected": int(detected),
                         "hand_index": (
