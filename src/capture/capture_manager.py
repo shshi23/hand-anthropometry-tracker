@@ -250,19 +250,22 @@ class CameraWorker(threading.Thread):
             self.initial_errors = self.read_errors
 
     def _write(self, duplicate):
-        frame, ts, source, start = self.previous
-        i = self.frames_recorded
-        if not self.video_writer.isOpened() or self.video_writer.write(frame) is False:
-            raise OSError("Ошибка записи AVI")
+        frame, source_ts, source, start = self.previous
+        frame_number = self.frames_recorded
+        session_slot = frame_number + self.offset
+        cfr_ns = round(session_slot * 1_000_000_000 / self.config.fps)
+        if not self.video_writer.isOpened():
+            raise OSError("Видеопоток записи закрыт")
+        self.video_writer.write(frame)
         self.csv_writer.writerow(
             [
-                i,
-                ts,
-                f"{(ts - start) / 1e6:.6f}",
+                frame_number,
+                source_ts,
+                f"{cfr_ns / 1e6:.6f}",
                 source,
-                round(i * 1_000_000_000 / self.config.fps),
+                cfr_ns,
                 int(duplicate),
-                i + self.offset,
+                session_slot,
             ]
         )
         self.frames_recorded += 1
@@ -299,8 +302,10 @@ class CameraWorker(threading.Thread):
                         Path(session["output_dir"]), start
                     ):
                         raise OSError("Не удалось открыть AVI")
+                expected_height = int(self.actual.get("height", self.config.height))
+                expected_width = int(self.actual.get("width", self.config.width))
                 if (
-                    frame.shape != (self.config.height, self.config.width, 3)
+                    frame.shape != (expected_height, expected_width, 3)
                     or str(frame.dtype) != "uint8"
                 ):
                     raise ValueError("Неверный формат или размер кадра")
@@ -451,7 +456,13 @@ class CameraWorker(threading.Thread):
                 else None
             ),
             "recording_timebase": "nominal_cfr_with_compensation",
-            "video_timestamps": "CFR",
+            "video_timestamps": "CFR; use cfr_ns/session_slot for cross-camera alignment",
+            "source_timestamp_column": "timestamp_ns",
+            "cfr_timestamp_column": "cfr_ns",
+            "cfr_timestamp_definition": (
+                "Nominal session timeline: session_slot / configured FPS. "
+                "Identical across cameras for the same session slot."
+            ),
         }
 
 
