@@ -35,8 +35,8 @@ class DashboardPage(QWidget):
         cards = [
             ("4", "Канала видеозаписи"),
             ("21", "Ориентир кисти"),
-            ("MediaPipe", "Модель детекции"),
-            ("SQLite", "Планируемое хранилище"),
+            ("MediaPipe-Hands", "Модель детекции"),
+            ("SQLite", "Хранилище"),
         ]
 
         for value, description in cards:
