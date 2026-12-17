@@ -96,7 +96,9 @@ class ResultsPage(QWidget):
         self.velocities = pd.DataFrame()
         self.angular = pd.DataFrame()
         self.timer = QTimer(self)
+        self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self.next_frame)
+        self.playback_interval_ms = 16
         self._build_ui()
         self.refresh_sessions()
 
@@ -173,12 +175,14 @@ class ResultsPage(QWidget):
         right = QWidget()
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
-        self.status = QLabel("Обработанные сессии не загружены")
+        self.status = QLabel()
         self.status.setObjectName("statusLabel")
-        rv.addWidget(self.status)
+        self.status.hide()
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Параметр", "Значение"])
         self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setStyleSheet("QTableWidget { background-color: #FFFFFF; alternate-background-color: #F4F6FA; color: #202938; gridline-color: #D9E0EA; border: 1px solid #C8D2E0; selection-background-color: #DCE8F7; selection-color: #202938; } QHeaderView::section { background-color: #E8EDF4; color: #202938; font-weight: 600; padding: 7px; border: 1px solid #D3DBE6; }")
+        self.table.setAlternatingRowColors(True)
         self.table.setMaximumHeight(205)
         rv.addWidget(self.table)
         self.speed_plot = TrendPlot("Скорость выбранного ориентира", "px/s")
@@ -273,6 +277,10 @@ class ResultsPage(QWidget):
             self.caps[camera] = cap
             counts.append(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
         self.frame_count = min(counts) if counts else 0
+        fps_values = [cap.get(cv2.CAP_PROP_FPS) for cap in self.caps.values()]
+        valid_fps = [fps for fps in fps_values if fps and fps > 0]
+        fps = min(valid_fps) if valid_fps else 30.0
+        self.playback_interval_ms = max(1, round(1000.0 / fps))
         self.current_frame = 0
         self.slider.blockSignals(True)
         self.slider.setRange(0, max(0, self.frame_count - 1))
@@ -296,21 +304,22 @@ class ResultsPage(QWidget):
             self.timer.stop()
             self.play_button.setText("Воспроизвести")
         else:
-            self.timer.start(33)
+            self.timer.start(self.playback_interval_ms)
             self.play_button.setText("Пауза")
 
     def next_frame(self):
         if self.current_frame + 1 >= self.frame_count:
             self.timer.stop()
             self.play_button.setText("Воспроизвести")
-        else:
-            self.slider.setValue(self.current_frame + 1)
+            return
+        self.show_frame(self.current_frame + 1, seek=False)
 
-    def show_frame(self, index):
+    def show_frame(self, index, seek=True):
         if not self.caps: return
         self.current_frame = int(index)
         for camera, cap in self.caps.items():
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(index))
+            if seek:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, int(index))
             ok, frame = cap.read()
             if not ok:
                 continue
