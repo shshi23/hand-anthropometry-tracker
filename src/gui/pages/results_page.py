@@ -177,7 +177,7 @@ class ResultsPage(QWidget):
         rv.setContentsMargins(0, 0, 0, 0)
         self.status = QLabel()
         self.status.setObjectName("statusLabel")
-        self.status.hide()
+        rv.addWidget(self.status)
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Параметр", "Значение"])
         self.table.horizontalHeader().setStretchLastSection(True)
@@ -312,7 +312,11 @@ class ResultsPage(QWidget):
             self.timer.stop()
             self.play_button.setText("Воспроизвести")
             return
-        self.show_frame(self.current_frame + 1, seek=False)
+        next_index = self.current_frame + 1
+        self.show_frame(next_index, seek=False)
+        self.slider.blockSignals(True)
+        self.slider.setValue(next_index)
+        self.slider.blockSignals(False)
 
     def show_frame(self, index, seek=True):
         if not self.caps: return
