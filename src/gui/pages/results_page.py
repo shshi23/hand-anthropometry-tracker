@@ -10,7 +10,7 @@ from PyQt6.QtGui import QImage, QPixmap, QPainter, QPen
 from PyQt6.QtWidgets import (
     QWidget, QMainWindow, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
     QSlider, QTableWidget, QTableWidgetItem, QMessageBox,
-    QGridLayout, QSizePolicy
+    QGridLayout, QSizePolicy, QSplitter
 )
 
 from src.gui.pages.analysis_page import project_root, find_recordings
@@ -199,31 +199,47 @@ class ResultsPage(QWidget):
         root.addLayout(selectors)
 
 
+
         actions = QHBoxLayout()
+        actions.addStretch()
         self.open_monitor_button = QPushButton("Открыть монитор видео")
         self.open_monitor_button.clicked.connect(self.open_monitor)
         actions.addWidget(self.open_monitor_button)
-        actions.addStretch()
         root.addLayout(actions)
 
-        self.status = QLabel("Выберите обработанную сессию.")
-        self.status.setObjectName("statusLabel")
-        root.addWidget(self.status)
+        # Основная рабочая область: таблица слева, графики справа.
+        content_splitter = QSplitter(Qt.Orientation.Horizontal)
+        content_splitter.setChildrenCollapsible(False)
 
+        table_panel = QWidget()
+        table_layout = QVBoxLayout(table_panel)
+        table_layout.setContentsMargins(0, 0, 8, 0)
+        table_layout.setSpacing(6)
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Параметр", "Значение"])
+        self.table.setColumnWidth(0, 190)
         self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setWordWrap(False)
         self.table.setStyleSheet("QTableWidget { background-color: #FFFFFF; alternate-background-color: #F4F6FA; color: #202938; gridline-color: #D9E0EA; border: 1px solid #C8D2E0; selection-background-color: #DCE8F7; selection-color: #202938; } QHeaderView::section { background-color: #E8EDF4; color: #202938; font-weight: 600; padding: 7px; border: 1px solid #D3DBE6; }")
         self.table.setAlternatingRowColors(True)
-        self.table.setMinimumHeight(190)
-        root.addWidget(self.table)
+        table_layout.addWidget(self.table)
+        content_splitter.addWidget(table_panel)
 
+        plots_panel = QWidget()
+        plots_layout = QVBoxLayout(plots_panel)
+        plots_layout.setContentsMargins(8, 0, 0, 0)
+        plots_layout.setSpacing(10)
         self.speed_plot = TrendPlot("Скорость выбранного ориентира", "px/s")
         self.angle_plot = TrendPlot("Угол выбранного сустава", "град")
         self.angular_plot = TrendPlot("Угловая скорость сустава", "град/с")
-        root.addWidget(self.speed_plot, 1)
-        root.addWidget(self.angle_plot, 1)
-        root.addWidget(self.angular_plot, 1)
+        for plot in (self.speed_plot, self.angle_plot, self.angular_plot):
+            plot.setMinimumHeight(175)
+            plots_layout.addWidget(plot, 1)
+        content_splitter.addWidget(plots_panel)
+        content_splitter.setStretchFactor(0, 0)
+        content_splitter.setStretchFactor(1, 1)
+        content_splitter.setSizes([390, 900])
+        root.addWidget(content_splitter, 1)
 
     def refresh_sessions(self):
         current = self.session_combo.currentData()
