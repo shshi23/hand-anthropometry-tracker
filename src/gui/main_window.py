@@ -18,6 +18,7 @@ from src.gui.pages.placeholder_page import PlaceholderPage
 from src.gui.pages.capture_page import CapturePage
 from src.gui.pages.analysis_page import AnalysisPage
 from src.gui.pages.results_page import ResultsPage
+from src.gui.pages.database_page import DatabasePage
 
 
 class MainWindow(QMainWindow):
@@ -83,13 +84,8 @@ class MainWindow(QMainWindow):
         self.results_page = ResultsPage()
         self.pages.addWidget(self.results_page)
 
-        self.pages.addWidget(
-            PlaceholderPage(
-                "База данных",
-                "Хранение экспериментов, координат "
-                "и результатов измерений."
-            )
-        )
+        self.database_page = DatabasePage()
+        self.pages.addWidget(self.database_page)
 
         navigation = [
             ("Главная панель", 0),
@@ -137,6 +133,8 @@ class MainWindow(QMainWindow):
             self.analysis_page.refresh_recordings()
         elif index == 3:
             self.results_page.refresh_sessions()
+        elif index == 4:
+            self.database_page.refresh()
 
         for i, button in enumerate(
             self.navigation_buttons
