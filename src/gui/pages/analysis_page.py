@@ -162,10 +162,6 @@ class AnalysisPage(QWidget):
         self.progress.setValue(0)
         root.addWidget(self.progress)
 
-        self.stage_label = QLabel("Ожидание запуска")
-        self.stage_label.setObjectName("statusLabel")
-        root.addWidget(self.stage_label)
-
         log_title = QLabel("Ход обработки")
         log_title.setStyleSheet("font-weight: 600;")
         root.addWidget(log_title)
@@ -212,7 +208,6 @@ class AnalysisPage(QWidget):
             return
         self.log_view.clear()
         self.progress.setValue(0)
-        self.stage_label.setText("Подготовка обработки…")
         self.start_button.setEnabled(False)
         self.refresh_button.setEnabled(False)
         self.recording_combo.setEnabled(False)
@@ -225,16 +220,14 @@ class AnalysisPage(QWidget):
 
     def on_stage(self, value: int, label: str):
         self.progress.setValue(value)
-        self.stage_label.setText(label)
 
     def on_success(self, output: str):
         self.progress.setValue(100)
-        self.stage_label.setText(f"Анализ завершён. Результаты: {output}")
-        self.log_view.append("\n✓ Все этапы обработки успешно завершены.")
+        self.log_view.append(f"\n✓ Анализ завершён. Результаты: {output}")
+        self.log_view.append("✓ Все этапы обработки успешно завершены.")
         self._set_idle()
 
     def on_failure(self, message: str):
-        self.stage_label.setText("Обработка завершилась с ошибкой.")
         self.log_view.append(f"\n✗ ОШИБКА: {message}")
         QMessageBox.critical(self, "Ошибка анализа", message)
         self._set_idle()
