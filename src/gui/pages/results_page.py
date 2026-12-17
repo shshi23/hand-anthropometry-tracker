@@ -279,7 +279,6 @@ class ResultsPage(QWidget):
     def load_session(self, root: Path):
         self._release_video()
         files = {
-            "landmarks": root / "merged" / "synchronized_landmarks.csv",
             "metrics": root / "metrics" / "hand_metrics.csv",
             "velocities": root / "dynamics" / "landmark_velocities.csv",
             "angular": root / "dynamics" / "joint_angular_velocities.csv",
@@ -294,15 +293,8 @@ class ResultsPage(QWidget):
             QMessageBox.critical(self, "Ошибка чтения результатов", str(exc))
             return
         self.root_dir = root
-        self.landmarks, self.metrics = data["landmarks"], data["metrics"]
+        self.metrics = data["metrics"]
         self.velocities, self.angular = data["velocities"], data["angular"]
-        self.landmark_lookup = {}
-        for row in self.landmarks.itertuples():
-            if pd.notna(row.x_px) and pd.notna(row.y_px):
-                key = (str(row.camera), int(row.sync_index))
-                self.landmark_lookup.setdefault(key, {})[int(row.landmark_id)] = (
-                    int(round(float(row.x_px))), int(round(float(row.y_px)))
-                )
         angles = [column for column in self.metrics.columns if column.endswith("_flexion_deg")]
         self.angle_names = {
             "thumb_mcp_flexion_deg": "Большой палец — пястно-фаланговый сустав",
@@ -334,14 +326,16 @@ class ResultsPage(QWidget):
 
     def open_camera(self):
         if not self.root_dir: return
-        sync = self.root_dir / "synchronized"
+        video_dir = self.root_dir / "visualization"
         counts = []
         for number in range(1, 5):
             camera = f"cam_{number}"
-            video = next((sync / f"{camera}_synced{ext}" for ext in (".avi", ".mp4")
-                          if (sync / f"{camera}_synced{ext}").is_file()), None)
-            if video is None:
-                QMessageBox.warning(self, "Видео не найдено", f"Не найден синхронизированный файл {camera}.")
+            video = video_dir / f"{camera}_annotated.avi"
+            if not video.is_file():
+                QMessageBox.warning(
+                    self, "Видео с суставами не найдено",
+                    f"Не найден файл {video.name}. Повторно выполните анализ этой сессии."
+                )
                 self._release_video()
                 return
             cap = cv2.VideoCapture(str(video))
@@ -428,15 +422,6 @@ class ResultsPage(QWidget):
             if not ok:
                 continue
             self.decoder_next_index[camera] = int(index) + 1
-            points = self.landmark_lookup.get((camera, int(index)), {})
-            h, w = frame.shape[:2]
-            for a, b in CONNECTIONS:
-                if a in points and b in points:
-                    if all(0 <= v[0] < w and 0 <= v[1] < h for v in (points[a], points[b])):
-                        cv2.line(frame, points[a], points[b], (60, 220, 100), 2)
-            for x, y in points.values():
-                if 0 <= x < w and 0 <= y < h:
-                    cv2.circle(frame, (x, y), 4, (30, 80, 255), -1)
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             hh, ww, ch = rgb.shape
             image = QImage(rgb.data, ww, hh, ch*ww, QImage.Format.Format_RGB888).copy()
