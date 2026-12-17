@@ -33,6 +33,29 @@ QPushButton:disabled {
     border-color: #D7DEE8;
 }
 
+
+/* Светлые системные диалоги и подтверждения */
+QMessageBox {
+    background-color: #FFFFFF;
+    color: #202938;
+}
+QMessageBox QLabel {
+    background-color: transparent;
+    color: #202938;
+    min-width: 260px;
+}
+QMessageBox QPushButton {
+    min-width: 88px;
+    padding: 7px 14px;
+}
+QFileDialog, QDialog {
+    background-color: #F4F6FA;
+    color: #202938;
+}
+QFileDialog QLabel, QDialog QLabel {
+    color: #202938;
+}
+
 /* Выпадающие списки */
 QComboBox {
     background-color: #FFFFFF;
