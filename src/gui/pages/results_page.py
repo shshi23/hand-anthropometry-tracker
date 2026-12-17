@@ -33,7 +33,11 @@ class TrendPlot(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = self.rect().adjusted(52, 27, -12, -24)
         p.setPen(QPen(Qt.GlobalColor.darkGray, 1))
-        p.drawText(8, 18, self.title)
+        p.drawText(
+            self.rect().adjusted(0, 1, 0, 0),
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+            self.title,
+        )
         p.drawRect(r)
         valid = []
         for x, y in zip(self.x, self.y):
@@ -213,6 +217,9 @@ class ResultsPage(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.setWordWrap(False)
         self.table.setShowGrid(False)
+        self.table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.table.verticalHeader().setDefaultSectionSize(30)
         self.table.setStyleSheet(
             "QTableWidget { background-color: #FFFFFF; alternate-background-color: #F4F6FA; "
             "color: #202938; gridline-color: transparent; border: none; "
@@ -444,6 +451,11 @@ class ResultsPage(QWidget):
         angle = self.angle_combo.currentData()
         if angle and angle in row and pd.notna(row[angle]):
             self._add_metric(self.angle_names.get(angle, angle), f"{float(row[angle]):.2f}°")
+        self.table.setMaximumHeight(
+            self.table.horizontalHeader().height()
+            + self.table.rowCount() * self.table.verticalHeader().defaultSectionSize()
+            + 4
+        )
 
     def _add_metric(self, label, value):
         n = self.table.rowCount()
