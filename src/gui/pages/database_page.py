@@ -221,8 +221,8 @@ class DatabasePage(QWidget):
             self.duration_label.setText("Длительность: —")
             self.fps_label.setText("Частота: —")
             self.frames_label.setText("Кадров: —")
-            self.cameras_label.setText("—")
-            self.measurements_label.setText("—")
+            for label in self.camera_count_labels.values():
+                label.setText("Координатных записей: —" + chr(10) + "Угловые скорости суставов: —" + chr(10) + "Линейные скорости ориентиров: —" + chr(10) + "Антропометрические измерения: —")
             self.export_button.setEnabled(False)
             self.delete_button.setEnabled(False)
 
