@@ -307,10 +307,7 @@ class ResultsPage(QWidget):
             self.slider.setValue(self.current_frame + 1)
 
     def show_frame(self, index):
-        if self.cap is None: return
-        self.cap.set(cv2.CAP_PROP_POS_FRAMES, int(index))
-        ok, frame = self.cap.read()
-        if not ok: return
+        if not self.caps: return
         self.current_frame = int(index)
         for camera, cap in self.caps.items():
             cap.set(cv2.CAP_PROP_POS_FRAMES, int(index))
