@@ -283,7 +283,7 @@ class DatabasePage(QWidget):
         try:
             self.db.export_session_csv(session_id, Path(directory))
             QMessageBox.information(
-                self, "Экспорт завершён", f"Таблицы экспортированы в:\\n{directory}"
+                self, "Экспорт завершён", f"Таблицы экспортированы в:\n{directory}"
             )
         except Exception as exc:
             QMessageBox.critical(self, "Ошибка экспорта", str(exc))
@@ -294,7 +294,7 @@ class DatabasePage(QWidget):
             return
         answer = QMessageBox.question(
             self, "Удаление из базы",
-            "Удалить численные данные этой сессии из SQLite?\\n"
+            "Удалить численные данные этой сессии из SQLite?\n"
             "Исходные видео, обработанные видео и CSV-файлы на диске не будут удалены.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
