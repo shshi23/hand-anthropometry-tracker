@@ -117,10 +117,25 @@ class DatabasePage(QWidget):
         details_group = QGroupBox("Состав выбранной сессии")
         details_root = QVBoxLayout(details_group)
         details_root.setContentsMargins(10, 10, 10, 10)
-        self.session_summary = QLabel("Выберите сессию в таблице.")
-        self.session_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.session_summary.setWordWrap(True)
-        details_root.addWidget(self.session_summary)
+        summary_row = QHBoxLayout()
+        summary_row.setSpacing(8)
+        self.session_name_label = QLabel("Сессия не выбрана")
+        self.session_name_label.setStyleSheet("font-weight: 700; color: #202938;")
+        self.status_label = QLabel("Статус: —")
+        self.duration_label = QLabel("Длительность: —")
+        self.fps_label = QLabel("Частота: —")
+        self.frames_label = QLabel("Кадров: —")
+        for meta_label in (self.status_label, self.duration_label, self.fps_label, self.frames_label):
+            meta_label.setStyleSheet(
+                "QLabel { background: #E9EEF5; color: #26364A; "
+                "border: 1px solid #D8E0EA; border-radius: 5px; padding: 7px 9px; }"
+            )
+        summary_row.addWidget(self.session_name_label, 2)
+        summary_row.addWidget(self.status_label)
+        summary_row.addWidget(self.duration_label)
+        summary_row.addWidget(self.fps_label)
+        summary_row.addWidget(self.frames_label)
+        details_root.addLayout(summary_row)
 
         details_row = QHBoxLayout()
         details_row.setSpacing(12)
@@ -206,9 +221,11 @@ class DatabasePage(QWidget):
         elif self._session_ids:
             self.sessions_table.selectRow(0)
         else:
-            self.session_summary.setText(
-                "База пока не содержит обработанных сессий. Выполните анализ видеозаписи — данные будут добавлены автоматически."
-            )
+            self.session_name_label.setText("Нет зарегистрированных сессий")
+            self.status_label.setText("Статус: —")
+            self.duration_label.setText("Длительность: —")
+            self.fps_label.setText("Частота: —")
+            self.frames_label.setText("Кадров: —")
             self.cameras_label.setText("—")
             self.measurements_label.setText("—")
             self.export_button.setEnabled(False)
@@ -230,12 +247,11 @@ class DatabasePage(QWidget):
             f'{session["duration_seconds"]:.2f} с'
             if session["duration_seconds"] is not None else "—"
         )
-        self.session_summary.setText(
-            f'<b>{session["session_key"]}</b>  ·  Статус: {session["status"]}'
-            f'  ·  Продолжительность: {duration}'
-            f'  ·  Частота: {session["fps"] or "—"} FPS'
-            f'  ·  Кадров: {session["frame_count"] or "—"}'
-        )
+        self.session_name_label.setText(session["session_key"])
+        self.status_label.setText(f'Статус: {session["status"]}')
+        self.duration_label.setText(f'Длительность: {duration}')
+        self.fps_label.setText(f'Частота: {session["fps"] or "—"} FPS')
+        self.frames_label.setText(f'Кадров: {session["frame_count"] or "—"}')
 
         camera_lines = [
             f'<b>{row["camera"]}</b><br>'
