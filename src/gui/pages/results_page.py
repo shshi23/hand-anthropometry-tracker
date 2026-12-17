@@ -209,8 +209,7 @@ class ResultsPage(QWidget):
         table_layout.setSpacing(6)
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Параметр", "Значение"])
-        self.table.setColumnWidth(0, 190)
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().setVisible(False)
         self.table.setWordWrap(False)
         self.table.setShowGrid(False)
@@ -225,7 +224,7 @@ class ResultsPage(QWidget):
         )
         self.table.setAlternatingRowColors(True)
         table_layout.addWidget(self.table)
-        content_layout.addWidget(table_panel, 0)
+        content_layout.addWidget(table_panel, 1)
 
         plots_panel = QWidget()
         plots_layout = QVBoxLayout(plots_panel)
