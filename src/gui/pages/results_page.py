@@ -10,7 +10,7 @@ from PyQt6.QtGui import QImage, QPixmap, QPainter, QPen
 from PyQt6.QtWidgets import (
     QWidget, QMainWindow, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
     QSlider, QTableWidget, QTableWidgetItem, QMessageBox,
-    QGridLayout, QSizePolicy
+    QGridLayout, QSizePolicy, QHeaderView
 )
 
 from src.gui.pages.analysis_page import project_root, find_recordings
