@@ -248,30 +248,26 @@ class DatabasePage(QWidget):
         self.fps_label.setText(f'Частота: {session["fps"] or "—"} FPS')
         self.frames_label.setText(f'Кадров: {session["frame_count"] or "—"}')
 
-        camera_lines = [
-            f'<b>{row["camera"]}</b><br>'
-            f'Координатных записей: {row["points"]:,}'.replace(",", " ")
-            + f'<br>Количество ориентиров: {row["landmarks"]}'
-            for row in cameras
-        ]
-        self.cameras_label.setText(
-            "<br><br>".join(camera_lines) if camera_lines else "Данные камер отсутствуют"
-        )
-
         type_names = {
-            "metric": "Антропометрические измерения",
-            "velocity": "Линейные скорости ориентиров",
             "angular_velocity": "Угловые скорости суставов",
-            "dynamics_summary": "Сводка динамики"
+            "velocity": "Линейные скорости ориентиров",
+            "metric": "Антропометрические измерения",
         }
-        measurement_lines = [
-            f'<b>{type_names.get(row["record_type"], row["record_type"])}</b><br>'
-            f'Количество записей: {row["records"]:,}'.replace(",", " ")
-            for row in types
-        ]
-        self.measurements_label.setText(
-            "<br><br>".join(measurement_lines) if measurement_lines else "Измерения отсутствуют"
-        )
+        for camera_name, label in self.camera_count_labels.items():
+            camera_data = next((item for item in cameras if item["camera"] == camera_name), None)
+            counts = {"Координатных записей": camera_data["points"] if camera_data else 0,
+                      "Угловые скорости суставов": 0,
+                      "Линейные скорости ориентиров": 0,
+                      "Антропометрические измерения": 0}
+            for item in types:
+                if item["camera"] == camera_name:
+                    title = type_names.get(item["record_type"])
+                    if title:
+                        counts[title] = item["records"]
+            lines = []
+            for title, value in counts.items():
+                lines.append(title + ": " + str(value))
+            label.setText(chr(10).join(lines))
         self.export_button.setEnabled(True)
         self.delete_button.setEnabled(True)
 
