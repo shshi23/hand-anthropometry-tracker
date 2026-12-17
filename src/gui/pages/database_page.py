@@ -299,13 +299,23 @@ class DatabasePage(QWidget):
         session_id = self._selected_id()
         if session_id is None:
             return
-        answer = QMessageBox.question(
-            self, "Удаление из базы",
-            "Удалить численные данные этой сессии из SQLite?\n"
-            "Исходные видео, обработанные видео и CSV-файлы на диске не будут удалены.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Удаление из базы")
+        dialog.setIcon(QMessageBox.Icon.Question)
+        dialog.setText(
+            "Удалить численные данные этой сессии из SQLite?\\n"
+            "Исходные видео, обработанные видео и CSV-файлы на диске не будут удалены."
         )
-        if answer == QMessageBox.StandardButton.Yes:
+        yes_button = dialog.addButton("Да", QMessageBox.ButtonRole.YesRole)
+        no_button = dialog.addButton("Нет", QMessageBox.ButtonRole.NoRole)
+        dialog.setDefaultButton(no_button)
+        dialog.setStyleSheet("""
+            QMessageBox { background-color: #F4F6FA; color: #202938; }
+            QMessageBox QLabel { background: transparent; color: #202938; min-width: 360px; font-size: 10pt; }
+            QMessageBox QPushButton { background-color: #315C91; color: #FFFFFF; border: 1px solid #315C91; border-radius: 6px; min-width: 88px; padding: 8px 16px; font-weight: 600; }
+            QMessageBox QPushButton:hover { background-color: #416FA8; }
+        """)
+        dialog.exec()
+        if dialog.clickedButton() is yes_button:
             self.db.delete_session(session_id)
             self.refresh()
