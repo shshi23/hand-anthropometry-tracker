@@ -261,7 +261,6 @@ class ResultsPage(QWidget):
             self.load_session(Path(self.session_combo.currentData()))
         else:
             self._release_video()
-            self.status.setText("Нет обработанных сессий. Сначала выполните анализ.")
 
     def session_changed(self, index):
         path = self.session_combo.currentData()
@@ -277,7 +276,7 @@ class ResultsPage(QWidget):
         }
         missing = [str(p) for p in files.values() if not p.is_file()]
         if missing:
-            self.status.setText("Обработка сессии не завершена: отсутствуют выходные файлы.")
+            QMessageBox.warning(self, "Результаты недоступны", "Обработка сессии не завершена: отсутствуют необходимые выходные файлы.")
             return
         try:
             data = {k: pd.read_csv(v) for k, v in files.items()}
@@ -317,7 +316,6 @@ class ResultsPage(QWidget):
             self.angle_combo.addItem(self.angle_names.get(column, column), column)
         self.angle_combo.blockSignals(False)
         self.open_camera()
-        self.status.clear()
 
     def refresh_selected_camera(self, _):
         if self.root_dir:
@@ -333,13 +331,13 @@ class ResultsPage(QWidget):
             video = next((sync / f"{camera}_synced{ext}" for ext in (".avi", ".mp4")
                           if (sync / f"{camera}_synced{ext}").is_file()), None)
             if video is None:
-                self.status.setText(f"Не найден синхронизированный файл {camera}.")
+                QMessageBox.warning(self, "Видео не найдено", f"Не найден синхронизированный файл {camera}.")
                 self._release_video()
                 return
             cap = cv2.VideoCapture(str(video))
             if not cap.isOpened():
                 cap.release()
-                self.status.setText(f"Не удалось открыть видео {video.name}")
+                QMessageBox.warning(self, "Ошибка видео", f"Не удалось открыть видео {video.name}.")
                 self._release_video()
                 return
             self.caps[camera] = cap
