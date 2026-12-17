@@ -92,7 +92,7 @@ class DatabaseManager:
         for key, value in row.items():
             try:
                 missing = pd.isna(value)
-                if isinstance(missing, bool) and missing:
+                if bool(missing):
                     value = None
             except (TypeError, ValueError):
                 pass
