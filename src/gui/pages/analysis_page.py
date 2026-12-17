@@ -103,9 +103,20 @@ class PipelineWorker(QThread):
             ]
             self.output.mkdir(parents=True, exist_ok=True)
             for index, (label, command) in enumerate(stages, 1):
-                self.stage.emit(int((index - 1) * 100 / len(stages)), label)
+                self.stage.emit(int((index - 1) * 100 / (len(stages) + 1)), label)
                 self.run_command(command, label)
-            self.stage.emit(100, "Обработка завершена")
+            self.stage.emit(int(len(stages) * 100 / (len(stages) + 1)), "Сохранение численных результатов в базе данных")
+            from src.database.database_manager import DatabaseManager
+            database_result = DatabaseManager().import_session(
+                self.recording.name, self.recording, self.output
+            )
+            self.log.emit(
+                "\\n✓ Данные зарегистрированы в SQLite: "
+                f"{database_result['trajectory_count']} координатных записей, "
+                f"{database_result['metric_count']} строк антропометрии, "
+                f"{database_result['dynamics_count']} строк динамики."
+            )
+            self.stage.emit(100, "Обработка и сохранение в базе завершены")
             self.succeeded.emit(str(self.output))
         except Exception as exc:
             self.failed.emit(str(exc))
