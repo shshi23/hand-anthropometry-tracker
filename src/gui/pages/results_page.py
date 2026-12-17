@@ -301,7 +301,7 @@ class ResultsPage(QWidget):
             self.angle_combo.addItem(self.angle_names.get(column, column), column)
         self.angle_combo.blockSignals(False)
         self.open_camera()
-        self.status.setText(f"Результаты: {root.name}")
+        self.status.clear()
 
     def refresh_selected_camera(self, _):
         if self.root_dir:
