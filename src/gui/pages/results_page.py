@@ -10,7 +10,7 @@ from PyQt6.QtGui import QImage, QPixmap, QPainter, QPen
 from PyQt6.QtWidgets import (
     QWidget, QMainWindow, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
     QSlider, QTableWidget, QTableWidgetItem, QMessageBox,
-    QGridLayout, QSizePolicy, QSplitter
+    QGridLayout, QSizePolicy
 )
 
 from src.gui.pages.analysis_page import project_root, find_recordings
@@ -200,8 +200,8 @@ class ResultsPage(QWidget):
         root.addLayout(actions)
 
         # Основная рабочая область: таблица слева, графики справа.
-        content_splitter = QSplitter(Qt.Orientation.Horizontal)
-        content_splitter.setChildrenCollapsible(False)
+        content_layout = QHBoxLayout()
+        content_layout.setSpacing(12)
 
         table_panel = QWidget()
         table_layout = QVBoxLayout(table_panel)
@@ -225,7 +225,7 @@ class ResultsPage(QWidget):
         )
         self.table.setAlternatingRowColors(True)
         table_layout.addWidget(self.table)
-        content_splitter.addWidget(table_panel)
+        content_layout.addWidget(table_panel, 0)
 
         plots_panel = QWidget()
         plots_layout = QVBoxLayout(plots_panel)
@@ -237,11 +237,8 @@ class ResultsPage(QWidget):
         for plot in (self.speed_plot, self.angle_plot, self.angular_plot):
             plot.setMinimumHeight(175)
             plots_layout.addWidget(plot, 1)
-        content_splitter.addWidget(plots_panel)
-        content_splitter.setStretchFactor(0, 0)
-        content_splitter.setStretchFactor(1, 1)
-        content_splitter.setSizes([390, 900])
-        root.addWidget(content_splitter, 1)
+        content_layout.addWidget(plots_panel, 1)
+        root.addLayout(content_layout, 1)
 
     def refresh_sessions(self):
         current = self.session_combo.currentData()
