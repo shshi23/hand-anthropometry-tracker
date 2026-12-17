@@ -3,17 +3,18 @@ from __future__ import annotations
 from pathlib import Path
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QPalette, QColor
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTableWidget,
     QTableWidgetItem, QHeaderView, QMessageBox, QFileDialog, QGroupBox,
-    QFormLayout, QSplitter
+    QSplitter, QAbstractItemView
 )
 
 from src.database.database_manager import DatabaseManager
 
 
 class DatabasePage(QWidget):
-    """Просмотр и экспорт сохранённых численных данных экспериментальных сессий."""
+    """Просмотр и экспорт численных результатов экспериментальных сессий."""
 
     def __init__(self):
         super().__init__()
@@ -39,35 +40,115 @@ class DatabasePage(QWidget):
         header.addLayout(titles, 1)
         self.refresh_button = QPushButton("Обновить")
         self.refresh_button.clicked.connect(self.refresh)
-        header.addWidget(self.refresh_button)
+        header.addWidget(self.refresh_button, 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(header)
 
-        splitter = QSplitter(Qt.Orientation.Vertical)
+        main_splitter = QSplitter(Qt.Orientation.Vertical)
+        main_splitter.setChildrenCollapsible(False)
+
         sessions_group = QGroupBox("Экспериментальные сессии")
         sessions_layout = QVBoxLayout(sessions_group)
+        sessions_layout.setContentsMargins(10, 10, 10, 10)
         self.sessions_table = QTableWidget(0, 7)
         self.sessions_table.setHorizontalHeaderLabels([
             "Сессия", "Дата регистрации", "Камер", "Кадров",
             "FPS", "Траекторий", "Измерений"
         ])
-        self.sessions_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.sessions_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.sessions_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.sessions_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.sessions_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.sessions_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.sessions_table.setAlternatingRowColors(True)
+        self.sessions_table.setShowGrid(True)
+        self.sessions_table.setGridStyle(Qt.PenStyle.SolidLine)
         self.sessions_table.verticalHeader().setVisible(False)
+        self.sessions_table.verticalHeader().setDefaultSectionSize(30)
         self.sessions_table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.ResizeToContents
         )
         self.sessions_table.horizontalHeader().setStretchLastSection(True)
+        self.sessions_table.setStyleSheet("""
+            QTableWidget {
+                background-color: #FFFFFF;
+                alternate-background-color: #F3F6FA;
+                color: #202938;
+                gridline-color: #DCE3EC;
+                border: 1px solid #DCE3EC;
+                border-radius: 5px;
+                selection-background-color: #DCE9F8;
+                selection-color: #172235;
+                outline: 0;
+            }
+            QTableWidget::item {
+                padding: 5px 7px;
+                border: none;
+                color: #202938;
+                background-color: transparent;
+            }
+            QTableWidget::item:selected {
+                background-color: #DCE9F8;
+                color: #172235;
+            }
+            QHeaderView::section {
+                background-color: #E9EEF5;
+                color: #26364A;
+                padding: 7px 8px;
+                border: none;
+                border-right: 1px solid #D5DDE8;
+                border-bottom: 1px solid #D5DDE8;
+                font-weight: 600;
+            }
+            QTableCornerButton::section {
+                background-color: #E9EEF5;
+                border: none;
+                border-right: 1px solid #D5DDE8;
+                border-bottom: 1px solid #D5DDE8;
+            }
+        """)
+        palette = self.sessions_table.palette()
+        palette.setColor(QPalette.ColorRole.Base, QColor("#FFFFFF"))
+        palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#F3F6FA"))
+        palette.setColor(QPalette.ColorRole.Text, QColor("#202938"))
+        palette.setColor(QPalette.ColorRole.Button, QColor("#E9EEF5"))
+        palette.setColor(QPalette.ColorRole.ButtonText, QColor("#26364A"))
+        palette.setColor(QPalette.ColorRole.Highlight, QColor("#DCE9F8"))
+        palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#172235"))
+        self.sessions_table.setPalette(palette)
         self.sessions_table.itemSelectionChanged.connect(self.show_selected)
         sessions_layout.addWidget(self.sessions_table)
-        splitter.addWidget(sessions_group)
+        main_splitter.addWidget(sessions_group)
 
         details_group = QGroupBox("Состав выбранной сессии")
-        details_layout = QVBoxLayout(details_group)
-        self.details_label = QLabel("Выберите сессию в таблице.")
-        self.details_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.details_label.setWordWrap(True)
-        details_layout.addWidget(self.details_label)
+        details_root = QVBoxLayout(details_group)
+        details_root.setContentsMargins(10, 10, 10, 10)
+        self.session_summary = QLabel("Выберите сессию в таблице.")
+        self.session_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.session_summary.setWordWrap(True)
+        details_root.addWidget(self.session_summary)
+
+        details_splitter = QSplitter(Qt.Orientation.Horizontal)
+        details_splitter.setChildrenCollapsible(False)
+
+        cameras_group = QGroupBox("Траектории по камерам")
+        cameras_layout = QVBoxLayout(cameras_group)
+        self.cameras_label = QLabel("—")
+        self.cameras_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.cameras_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.cameras_label.setWordWrap(True)
+        cameras_layout.addWidget(self.cameras_label)
+        details_splitter.addWidget(cameras_group)
+
+        measurements_group = QGroupBox("Сохранённые измерения")
+        measurements_layout = QVBoxLayout(measurements_group)
+        self.measurements_label = QLabel("—")
+        self.measurements_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.measurements_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.measurements_label.setWordWrap(True)
+        measurements_layout.addWidget(self.measurements_label)
+        details_splitter.addWidget(measurements_group)
+        details_splitter.setStretchFactor(0, 1)
+        details_splitter.setStretchFactor(1, 1)
+        details_root.addWidget(details_splitter, 1)
+
         actions = QHBoxLayout()
         self.export_button = QPushButton("Экспортировать данные в CSV")
         self.export_button.clicked.connect(self.export_selected)
@@ -78,11 +159,12 @@ class DatabasePage(QWidget):
         actions.addWidget(self.export_button)
         actions.addWidget(self.delete_button)
         actions.addStretch()
-        details_layout.addLayout(actions)
-        splitter.addWidget(details_group)
-        splitter.setStretchFactor(0, 3)
-        splitter.setStretchFactor(1, 2)
-        root.addWidget(splitter, 1)
+        details_root.addLayout(actions)
+        main_splitter.addWidget(details_group)
+        main_splitter.setStretchFactor(0, 2)
+        main_splitter.setStretchFactor(1, 3)
+        main_splitter.setSizes([300, 430])
+        root.addWidget(main_splitter, 1)
 
         self.database_path_label = QLabel(f"Файл базы данных: {self.db.path}")
         self.database_path_label.setObjectName("pageSubtitle")
@@ -92,12 +174,10 @@ class DatabasePage(QWidget):
 
     def refresh(self):
         selected_id = self._selected_id()
-        # Однократно регистрируем в SQLite ранее обработанные сессии,
-        # чтобы база не оставалась пустой после обновления приложения.
         known = {row["session_key"] for row in self.db.list_sessions()}
-        root = Path(__file__).resolve().parents[3]
-        processed_root = root / "data" / "processed"
-        recordings_root = root / "data" / "recordings"
+        project_root = Path(__file__).resolve().parents[3]
+        processed_root = project_root / "data" / "processed"
+        recordings_root = project_root / "data" / "recordings"
         if processed_root.is_dir():
             for processed in processed_root.iterdir():
                 source = recordings_root / processed.name
@@ -107,8 +187,8 @@ class DatabasePage(QWidget):
                     try:
                         self.db.import_session(processed.name, source, processed)
                     except Exception:
-                        # Не блокируем открытие базы из-за одной неполной/повреждённой сессии.
                         pass
+
         sessions = self.db.list_sessions()
         self.sessions_table.setRowCount(0)
         self._session_ids = []
@@ -121,19 +201,25 @@ class DatabasePage(QWidget):
                 session["session_key"], imported, str(session["camera_count"]),
                 str(session["frame_count"] or "—"),
                 f'{session["fps"]:.2f}' if session["fps"] else "—",
-                str(session["trajectory_count"]), str(session["metric_count"] + session["dynamics_count"])
+                f'{session["trajectory_count"]:,}'.replace(",", " "),
+                f'{session["metric_count"] + session["dynamics_count"]:,}'.replace(",", " ")
             ]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 if col in (2, 3, 4, 5, 6):
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.sessions_table.setItem(row, col, item)
+
         if selected_id in self._session_ids:
             self.sessions_table.selectRow(self._session_ids.index(selected_id))
         elif self._session_ids:
             self.sessions_table.selectRow(0)
         else:
-            self.details_label.setText("База пока не содержит обработанных сессий. Выполните анализ видеозаписи — данные будут добавлены автоматически.")
+            self.session_summary.setText(
+                "База пока не содержит обработанных сессий. Выполните анализ видеозаписи — данные будут добавлены автоматически."
+            )
+            self.cameras_label.setText("—")
+            self.measurements_label.setText("—")
             self.export_button.setEnabled(False)
             self.delete_button.setEnabled(False)
 
@@ -149,28 +235,40 @@ class DatabasePage(QWidget):
         if result is None:
             return
         session, cameras, types = result
-        camera_text = "\n".join(
-            f'• {row["camera"]}: {row["points"]:,} координатных записей, '
-            f'{row["landmarks"]} ориентиров'.replace(",", " ")
+        duration = (
+            f'{session["duration_seconds"]:.2f} с'
+            if session["duration_seconds"] is not None else "—"
+        )
+        self.session_summary.setText(
+            f'<b>{session["session_key"]}</b>  ·  Статус: {session["status"]}'
+            f'  ·  Продолжительность: {duration}'
+            f'  ·  Частота: {session["fps"] or "—"} FPS'
+            f'  ·  Кадров: {session["frame_count"] or "—"}'
+        )
+
+        camera_lines = [
+            f'<b>{row["camera"]}</b><br>'
+            f'Координатных записей: {row["points"]:,}'.replace(",", " ")
+            + f'<br>Количество ориентиров: {row["landmarks"]}'
             for row in cameras
-        ) or "Данные камер отсутствуют"
+        ]
+        self.cameras_label.setText(
+            "<br><br>".join(camera_lines) if camera_lines else "Данные камер отсутствуют"
+        )
+
         type_names = {
             "metric": "Антропометрические измерения",
             "velocity": "Линейные скорости ориентиров",
             "angular_velocity": "Угловые скорости суставов",
             "dynamics_summary": "Сводка динамики"
         }
-        measurement_text = "\n".join(
-            f'• {type_names.get(row["record_type"], row["record_type"])}: {row["records"]:,} записей'.replace(",", " ")
+        measurement_lines = [
+            f'<b>{type_names.get(row["record_type"], row["record_type"])}</b><br>'
+            f'Количество записей: {row["records"]:,}'.replace(",", " ")
             for row in types
-        ) or "Измерения отсутствуют"
-        duration = f'{session["duration_seconds"]:.2f} с' if session["duration_seconds"] is not None else "—"
-        self.details_label.setText(
-            f'<b>{session["session_key"]}</b> · статус: {session["status"]}<br>'
-            f'Продолжительность: {duration} · Частота: {session["fps"] or "—"} FPS<br><br>'
-            f'<b>Траектории по камерам</b><br>{camera_text.replace(chr(10), "<br>")}<br><br>'
-            f'<b>Сохранённые измерения</b><br>{measurement_text.replace(chr(10), "<br>")}<br><br>'
-            f'<span style="color:#64748b">Исходные видео и CSV не копируются в SQLite и не изменяются.</span>'
+        ]
+        self.measurements_label.setText(
+            "<br><br>".join(measurement_lines) if measurement_lines else "Измерения отсутствуют"
         )
         self.export_button.setEnabled(True)
         self.delete_button.setEnabled(True)
@@ -183,8 +281,10 @@ class DatabasePage(QWidget):
         if not directory:
             return
         try:
-            self.db.export_session_csv(session_id, __import__("pathlib").Path(directory))
-            QMessageBox.information(self, "Экспорт завершён", f"Таблицы экспортированы в:\n{directory}")
+            self.db.export_session_csv(session_id, Path(directory))
+            QMessageBox.information(
+                self, "Экспорт завершён", f"Таблицы экспортированы в:\\n{directory}"
+            )
         except Exception as exc:
             QMessageBox.critical(self, "Ошибка экспорта", str(exc))
 
@@ -194,7 +294,7 @@ class DatabasePage(QWidget):
             return
         answer = QMessageBox.question(
             self, "Удаление из базы",
-            "Удалить численные данные этой сессии из SQLite?\n"
+            "Удалить численные данные этой сессии из SQLite?\\n"
             "Исходные видео, обработанные видео и CSV-файлы на диске не будут удалены.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
