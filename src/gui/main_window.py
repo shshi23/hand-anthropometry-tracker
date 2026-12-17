@@ -16,6 +16,7 @@ from PyQt6.QtGui import QCursor
 from src.gui.pages.dashboard_page import DashboardPage
 from src.gui.pages.placeholder_page import PlaceholderPage
 from src.gui.pages.capture_page import CapturePage
+from src.gui.pages.placeholder_page import AnalysisPage
 
 
 class MainWindow(QMainWindow):
@@ -75,13 +76,8 @@ class MainWindow(QMainWindow):
         self.capture_page = CapturePage()
         self.pages.addWidget(self.capture_page)
 
-        self.pages.addWidget(
-            PlaceholderPage(
-                "Анализ видеозаписей",
-                "Загрузка видео, обнаружение ориентиров "
-                "и расчёт параметров кисти."
-            )
-        )
+        self.analysis_page = AnalysisPage()
+        self.pages.addWidget(self.analysis_page)
 
         self.pages.addWidget(
             PlaceholderPage(
@@ -151,4 +147,5 @@ class MainWindow(QMainWindow):
         """Корректное завершение захвата при закрытии GUI."""
 
         self.capture_page.shutdown()
+        self.analysis_page.shutdown()
         event.accept()
