@@ -63,6 +63,7 @@ class PipelineWorker(QThread):
             merged = self.output / "merged"
             metrics = self.output / "metrics"
             dynamics = self.output / "dynamics"
+            visualization = self.output / "visualization"
             stages = [
                 ("Синхронизация видеопотоков", [
                     sys.executable, "video_synchronizer.py",
@@ -81,6 +82,12 @@ class PipelineWorker(QThread):
                     "--landmarks-dir", str(landmarks),
                     "--manifest", str(sync / "sync_manifest.csv"),
                     "--output-dir", str(merged)
+                ]),
+                ("Создание видео с детектированными суставами", [
+                    sys.executable, "-m", "src.detection.render_annotated_videos",
+                    "--video-dir", str(sync),
+                    "--landmarks", str(merged / "synchronized_landmarks.csv"),
+                    "--output-dir", str(visualization)
                 ]),
                 ("Расчёт антропометрических параметров", [
                     sys.executable, "-m", "src.analysis.hand_metrics",
