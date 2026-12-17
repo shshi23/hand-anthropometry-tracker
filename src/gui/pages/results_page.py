@@ -219,8 +219,18 @@ class ResultsPage(QWidget):
         self.table.setHorizontalHeaderLabels(["Параметр", "Значение"])
         self.table.setColumnWidth(0, 190)
         self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.verticalHeader().setVisible(False)
         self.table.setWordWrap(False)
-        self.table.setStyleSheet("QTableWidget { background-color: #FFFFFF; alternate-background-color: #F4F6FA; color: #202938; gridline-color: #D9E0EA; border: 1px solid #C8D2E0; selection-background-color: #DCE8F7; selection-color: #202938; } QHeaderView::section { background-color: #E8EDF4; color: #202938; font-weight: 600; padding: 7px; border: 1px solid #D3DBE6; }")
+        self.table.setShowGrid(False)
+        self.table.setStyleSheet(
+            "QTableWidget { background-color: #FFFFFF; alternate-background-color: #F4F6FA; "
+            "color: #202938; gridline-color: transparent; border: none; "
+            "selection-background-color: #DCE8F7; selection-color: #202938; } "
+            "QHeaderView::section { background-color: #E8EDF4; color: #202938; "
+            "font-weight: 600; padding: 7px; border: none; "
+            "border-bottom: 1px solid #D3DBE6; } "
+            "QTableCornerButton::section { background-color: #FFFFFF; border: none; }"
+        )
         self.table.setAlternatingRowColors(True)
         table_layout.addWidget(self.table)
         content_splitter.addWidget(table_panel)
