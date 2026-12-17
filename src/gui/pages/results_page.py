@@ -10,7 +10,7 @@ from PyQt6.QtGui import QImage, QPixmap, QPainter, QPen
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
     QSlider, QSplitter, QTableWidget, QTableWidgetItem, QMessageBox,
-    QFileDialog, QSizePolicy
+    QGridLayout, QSizePolicy
 )
 
 from src.gui.pages.analysis_page import project_root, find_recordings
@@ -88,7 +88,7 @@ class ResultsPage(QWidget):
     def __init__(self):
         super().__init__()
         self.root_dir = None
-        self.cap = None
+        self.caps = {}
         self.frame_count = 0
         self.current_frame = 0
         self.landmarks = pd.DataFrame()
@@ -124,7 +124,7 @@ class ResultsPage(QWidget):
         selectors.addWidget(QLabel("Камера:"))
         self.camera_combo = QComboBox()
         self.camera_combo.addItems([f"cam_{i}" for i in range(1, 5)])
-        self.camera_combo.currentTextChanged.connect(self.camera_changed)
+        self.camera_combo.currentTextChanged.connect(self.refresh_selected_camera)
         selectors.addWidget(self.camera_combo)
         selectors.addSpacing(12)
         selectors.addWidget(QLabel("Ориентир:"))
@@ -144,11 +144,18 @@ class ResultsPage(QWidget):
         left = QWidget()
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
-        self.video_label = QLabel("Выберите обработанную сессию")
-        self.video_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.video_label.setMinimumSize(420, 300)
-        self.video_label.setStyleSheet("background:#17191d;color:#cbd5e1;border-radius:6px;")
-        lv.addWidget(self.video_label, 1)
+        video_grid = QGridLayout()
+        video_grid.setSpacing(6)
+        self.video_labels = {}
+        for number in range(1, 5):
+            camera_id = f"cam_{number}"
+            label = QLabel(f"Камера {number} · нет видео")
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setMinimumSize(220, 150)
+            label.setStyleSheet("background:#17191d;color:#cbd5e1;border-radius:6px;")
+            self.video_labels[camera_id] = label
+            video_grid.addWidget(label, (number-1)//2, (number-1)%2)
+        lv.addLayout(video_grid, 1)
         playback = QHBoxLayout()
         self.play_button = QPushButton("Воспроизвести")
         self.play_button.setEnabled(False)
@@ -240,25 +247,32 @@ class ResultsPage(QWidget):
         self.open_camera()
         self.status.setText(f"Загружена сессия {root.name}")
 
-    def camera_changed(self, _):
-        if self.root_dir: self.open_camera()
+    def refresh_selected_camera(self, _):
+        if self.root_dir:
+            self.update_metrics(self.camera_combo.currentText())
+            self.refresh_plots()
 
     def open_camera(self):
         if not self.root_dir: return
         sync = self.root_dir / "synchronized"
-        camera = self.camera_combo.currentText()
-        video = next((sync / f"{camera}_synced{ext}" for ext in (".avi", ".mp4")
-                      if (sync / f"{camera}_synced{ext}").is_file()), None)
-        if video is None:
-            self.status.setText(f"Видео {camera} не найдено в обработанной сессии.")
-            return
-        cap = cv2.VideoCapture(str(video))
-        if not cap.isOpened():
-            cap.release()
-            self.status.setText(f"Не удалось открыть видео {video.name}")
-            return
-        self.cap = cap
-        self.frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        counts = []
+        for number in range(1, 5):
+            camera = f"cam_{number}"
+            video = next((sync / f"{camera}_synced{ext}" for ext in (".avi", ".mp4")
+                          if (sync / f"{camera}_synced{ext}").is_file()), None)
+            if video is None:
+                self.status.setText(f"Не найден синхронизированный файл {camera}.")
+                self._release_video()
+                return
+            cap = cv2.VideoCapture(str(video))
+            if not cap.isOpened():
+                cap.release()
+                self.status.setText(f"Не удалось открыть видео {video.name}")
+                self._release_video()
+                return
+            self.caps[camera] = cap
+            counts.append(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
+        self.frame_count = min(counts) if counts else 0
         self.current_frame = 0
         self.slider.blockSignals(True)
         self.slider.setRange(0, max(0, self.frame_count - 1))
@@ -270,14 +284,14 @@ class ResultsPage(QWidget):
 
     def _release_video(self):
         self.timer.stop()
-        if self.cap is not None:
-            self.cap.release()
-            self.cap = None
+        for cap in self.caps.values():
+            cap.release()
+        self.caps.clear()
         self.play_button.setText("Воспроизвести")
         self.play_button.setEnabled(False)
 
     def toggle_playback(self):
-        if self.cap is None: return
+        if not self.caps: return
         if self.timer.isActive():
             self.timer.stop()
             self.play_button.setText("Воспроизвести")
@@ -298,30 +312,35 @@ class ResultsPage(QWidget):
         ok, frame = self.cap.read()
         if not ok: return
         self.current_frame = int(index)
-        camera = self.camera_combo.currentText()
-        rows = self.landmarks[(self.landmarks.camera == camera) &
-                              (self.landmarks.sync_index == self.current_frame)]
-        points = {}
-        for row in rows.itertuples():
-            if pd.notna(row.x_px) and pd.notna(row.y_px):
-                points[int(row.landmark_id)] = (int(round(float(row.x_px))),
-                                                int(round(float(row.y_px))))
-        h, w = frame.shape[:2]
-        for a, b in CONNECTIONS:
-            if a in points and b in points:
-                if all(0 <= v[0] < w and 0 <= v[1] < h for v in (points[a], points[b])):
-                    cv2.line(frame, points[a], points[b], (60, 220, 100), 2)
-        for x, y in points.values():
-            if 0 <= x < w and 0 <= y < h:
-                cv2.circle(frame, (x, y), 4, (30, 80, 255), -1)
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        hh, ww, ch = rgb.shape
-        image = QImage(rgb.data, ww, hh, ch*ww, QImage.Format.Format_RGB888).copy()
-        self.video_label.setPixmap(QPixmap.fromImage(image).scaled(
-            self.video_label.size(), Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation))
+        for camera, cap in self.caps.items():
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(index))
+            ok, frame = cap.read()
+            if not ok:
+                continue
+            rows = self.landmarks[(self.landmarks.camera == camera) &
+                                  (self.landmarks.sync_index == self.current_frame)]
+            points = {}
+            for row in rows.itertuples():
+                if pd.notna(row.x_px) and pd.notna(row.y_px):
+                    points[int(row.landmark_id)] = (int(round(float(row.x_px))),
+                                                    int(round(float(row.y_px))))
+            h, w = frame.shape[:2]
+            for a, b in CONNECTIONS:
+                if a in points and b in points:
+                    if all(0 <= v[0] < w and 0 <= v[1] < h for v in (points[a], points[b])):
+                        cv2.line(frame, points[a], points[b], (60, 220, 100), 2)
+            for x, y in points.values():
+                if 0 <= x < w and 0 <= y < h:
+                    cv2.circle(frame, (x, y), 4, (30, 80, 255), -1)
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            hh, ww, ch = rgb.shape
+            image = QImage(rgb.data, ww, hh, ch*ww, QImage.Format.Format_RGB888).copy()
+            label = self.video_labels[camera]
+            label.setPixmap(QPixmap.fromImage(image).scaled(
+                label.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation))
         self.frame_label.setText(f"Кадр {self.current_frame+1}/{self.frame_count}")
-        self.update_metrics(camera)
+        self.update_metrics(self.camera_combo.currentText())
         self.refresh_plots()
 
     def update_metrics(self, camera):
