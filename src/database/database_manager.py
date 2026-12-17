@@ -249,8 +249,11 @@ class DatabaseManager:
                 (session_id,)
             ).fetchall()
             types = con.execute(
-                """SELECT record_type, COUNT(*) AS records FROM measurements
-                   WHERE session_id=? GROUP BY record_type ORDER BY record_type""",
+                """SELECT camera, record_type, COUNT(*) AS records
+                   FROM measurements
+                   WHERE session_id=? AND record_type != 'dynamics_summary'
+                   GROUP BY camera, record_type
+                   ORDER BY camera, record_type""",
                 (session_id,)
             ).fetchall()
             return session, counts, types
