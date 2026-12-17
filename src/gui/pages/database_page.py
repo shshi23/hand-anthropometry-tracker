@@ -303,7 +303,7 @@ class DatabasePage(QWidget):
         dialog.setWindowTitle("Удаление из базы")
         dialog.setIcon(QMessageBox.Icon.Question)
         dialog.setText(
-            "Удалить численные данные этой сессии из SQLite?\\n"
+            "Удалить численные данные этой сессии из SQLite?\n"
             "Исходные видео, обработанные видео и CSV-файлы на диске не будут удалены."
         )
         yes_button = dialog.addButton("Да", QMessageBox.ButtonRole.YesRole)
