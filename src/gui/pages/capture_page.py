@@ -526,6 +526,26 @@ class CapturePage(QWidget):
         self.duration_spin.setRange(1, 3600)
         self.duration_spin.setValue(30)
         self.duration_spin.setSuffix(" с")
+        self.duration_spin.setStyleSheet("""
+            QSpinBox { color: #202938; }
+            QSpinBox::up-button, QSpinBox::down-button {
+                background-color: #FFFFFF;
+                border: 1px solid #C8D2E0;
+                width: 18px;
+            }
+            QSpinBox::up-arrow {
+                width: 0px; height: 0px;
+                border-left: 5px solid transparent;
+                border-right: 5px solid transparent;
+                border-bottom: 6px solid #26364A;
+            }
+            QSpinBox::down-arrow {
+                width: 0px; height: 0px;
+                border-left: 5px solid transparent;
+                border-right: 5px solid transparent;
+                border-top: 6px solid #26364A;
+            }
+        """)
         duration_layout.addWidget(self.duration_spin)
         duration_layout.addStretch()
         recording_layout.addLayout(duration_layout)
