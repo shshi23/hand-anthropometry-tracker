@@ -5,7 +5,7 @@ from pathlib import Path
 
 import cv2
 import pandas as pd
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, QElapsedTimer
 from PyQt6.QtGui import QImage, QPixmap, QPainter, QPen
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
@@ -89,7 +89,12 @@ class ResultsPage(QWidget):
         super().__init__()
         self.root_dir = None
         self.caps = {}
+        self.decoder_next_index = {}
         self.frame_count = 0
+        self.fps = 60.0
+        self.play_clock = QElapsedTimer()
+        self.play_start_frame = 0
+        self.landmark_lookup = {}
         self.current_frame = 0
         self.landmarks = pd.DataFrame()
         self.metrics = pd.DataFrame()
@@ -98,7 +103,7 @@ class ResultsPage(QWidget):
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self.next_frame)
-        self.playback_interval_ms = 16
+        self.playback_interval_ms = 5
         self._build_ui()
         self.refresh_sessions()
 
@@ -243,6 +248,13 @@ class ResultsPage(QWidget):
         self.root_dir = root
         self.landmarks, self.metrics = data["landmarks"], data["metrics"]
         self.velocities, self.angular = data["velocities"], data["angular"]
+        self.landmark_lookup = {}
+        for row in self.landmarks.itertuples():
+            if pd.notna(row.x_px) and pd.notna(row.y_px):
+                key = (str(row.camera), int(row.sync_index))
+                self.landmark_lookup.setdefault(key, {})[int(row.landmark_id)] = (
+                    int(round(float(row.x_px))), int(round(float(row.y_px)))
+                )
         angles = [c for c in self.metrics.columns if c.endswith("_flexion_deg")]
         self.angle_combo.blockSignals(True)
         self.angle_combo.clear()
@@ -278,9 +290,10 @@ class ResultsPage(QWidget):
             counts.append(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
         self.frame_count = min(counts) if counts else 0
         fps_values = [cap.get(cv2.CAP_PROP_FPS) for cap in self.caps.values()]
-        valid_fps = [fps for fps in fps_values if fps and fps > 0]
-        fps = min(valid_fps) if valid_fps else 30.0
-        self.playback_interval_ms = max(1, round(1000.0 / fps))
+        valid_fps = [fps for fps in fps_values if fps and 0 < fps <= 240]
+        self.fps = min(valid_fps) if valid_fps else 60.0
+        self.playback_interval_ms = 5
+        self.decoder_next_index = {camera: 0 for camera in self.caps}
         self.current_frame = 0
         self.slider.blockSignals(True)
         self.slider.setRange(0, max(0, self.frame_count - 1))
@@ -295,6 +308,7 @@ class ResultsPage(QWidget):
         for cap in self.caps.values():
             cap.release()
         self.caps.clear()
+        self.decoder_next_index.clear()
         self.play_button.setText("Воспроизвести")
         self.play_button.setEnabled(False)
 
@@ -304,36 +318,43 @@ class ResultsPage(QWidget):
             self.timer.stop()
             self.play_button.setText("Воспроизвести")
         else:
+            self.play_start_frame = self.current_frame
+            self.play_clock.start()
             self.timer.start(self.playback_interval_ms)
             self.play_button.setText("Пауза")
 
     def next_frame(self):
-        if self.current_frame + 1 >= self.frame_count:
+        if not self.caps:
+            return
+        elapsed_ms = self.play_clock.elapsed()
+        target = self.play_start_frame + int(elapsed_ms * self.fps / 1000.0)
+        target = min(target, self.frame_count - 1)
+        if target > self.current_frame:
+            self.show_frame(target, seek=False)
+            self.slider.blockSignals(True)
+            self.slider.setValue(target)
+            self.slider.blockSignals(False)
+        if target >= self.frame_count - 1:
             self.timer.stop()
             self.play_button.setText("Воспроизвести")
-            return
-        next_index = self.current_frame + 1
-        self.show_frame(next_index, seek=False)
-        self.slider.blockSignals(True)
-        self.slider.setValue(next_index)
-        self.slider.blockSignals(False)
 
     def show_frame(self, index, seek=True):
         if not self.caps: return
         self.current_frame = int(index)
         for camera, cap in self.caps.items():
-            if seek:
+            next_index = self.decoder_next_index.get(camera, 0)
+            if seek or index < next_index:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, int(index))
+                next_index = int(index)
+            while next_index < index:
+                if not cap.grab():
+                    break
+                next_index += 1
             ok, frame = cap.read()
             if not ok:
                 continue
-            rows = self.landmarks[(self.landmarks.camera == camera) &
-                                  (self.landmarks.sync_index == self.current_frame)]
-            points = {}
-            for row in rows.itertuples():
-                if pd.notna(row.x_px) and pd.notna(row.y_px):
-                    points[int(row.landmark_id)] = (int(round(float(row.x_px))),
-                                                    int(round(float(row.y_px))))
+            self.decoder_next_index[camera] = int(index) + 1
+            points = self.landmark_lookup.get((camera, int(index)), {})
             h, w = frame.shape[:2]
             for a, b in CONNECTIONS:
                 if a in points and b in points:
@@ -350,8 +371,9 @@ class ResultsPage(QWidget):
                 label.size(), Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation))
         self.frame_label.setText(f"Кадр {self.current_frame+1}/{self.frame_count}")
-        self.update_metrics(self.camera_combo.currentText())
-        self.refresh_plots()
+        if seek or not self.timer.isActive():
+            self.update_metrics(self.camera_combo.currentText())
+            self.refresh_plots()
 
     def update_metrics(self, camera):
         data = self.metrics[(self.metrics.camera == camera) &
