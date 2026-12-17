@@ -133,6 +133,10 @@ class MainWindow(QMainWindow):
     def switch_page(self, index: int):
 
         self.pages.setCurrentIndex(index)
+        if index == 2:
+            self.analysis_page.refresh_recordings()
+        elif index == 3:
+            self.results_page.refresh_sessions()
 
         for i, button in enumerate(
             self.navigation_buttons
