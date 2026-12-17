@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -33,8 +34,20 @@ class DatabaseManager:
         connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
+    @contextmanager
+    def connection(self):
+        con = self.connect()
+        try:
+            yield con
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+
     def initialize(self):
-        with self.connect() as con:
+        with self.connection() as con:
             con.executescript("""
                 CREATE TABLE IF NOT EXISTS sessions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -153,7 +166,7 @@ class DatabaseManager:
         imported_at = datetime.now(timezone.utc).isoformat()
         cameras = sorted(set(landmark_df.get("camera", pd.Series(dtype=str)).dropna().astype(str)))
 
-        with self.connect() as con:
+        with self.connection() as con:
             con.execute("DELETE FROM sessions WHERE session_key = ?", (session_key,))
             cursor = con.execute(
                 """INSERT INTO sessions
@@ -221,11 +234,11 @@ class DatabaseManager:
         }
 
     def list_sessions(self):
-        with self.connect() as con:
+        with self.connection() as con:
             return con.execute("SELECT * FROM sessions ORDER BY imported_at DESC").fetchall()
 
     def get_session(self, session_id: int):
-        with self.connect() as con:
+        with self.connection() as con:
             session = con.execute("SELECT * FROM sessions WHERE id=?", (session_id,)).fetchone()
             if session is None:
                 return None
@@ -244,7 +257,7 @@ class DatabaseManager:
 
     def export_session_csv(self, session_id: int, directory: Path):
         directory.mkdir(parents=True, exist_ok=True)
-        with self.connect() as con:
+        with self.connection() as con:
             session = con.execute("SELECT session_key FROM sessions WHERE id=?", (session_id,)).fetchone()
             if session is None:
                 raise ValueError("Сессия не найдена")
@@ -254,5 +267,5 @@ class DatabaseManager:
                 frame.to_csv(directory / f"{key}_{table}.csv", index=False, encoding="utf-8-sig")
 
     def delete_session(self, session_id: int):
-        with self.connect() as con:
+        with self.connection() as con:
             con.execute("DELETE FROM sessions WHERE id=?", (session_id,))
