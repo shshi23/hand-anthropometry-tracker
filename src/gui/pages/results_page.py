@@ -381,9 +381,9 @@ class ResultsPage(QWidget):
         target = min(target, self.frame_count - 1)
         if target > self.current_frame:
             self.show_frame(target, seek=False)
-            self.slider.blockSignals(True)
-            self.slider.setValue(target)
-            self.slider.blockSignals(False)
+            self.monitor_window.slider.blockSignals(True)
+            self.monitor_window.slider.setValue(target)
+            self.monitor_window.slider.blockSignals(False)
         if target >= self.frame_count - 1:
             self.timer.stop()
             self.monitor_window.play_button.setText("Воспроизвести")
