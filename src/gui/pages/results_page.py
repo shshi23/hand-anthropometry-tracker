@@ -16,13 +16,6 @@ from PyQt6.QtWidgets import (
 from src.gui.pages.analysis_page import project_root, find_recordings
 
 
-CONNECTIONS = [
-    (0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8),
-    (5, 9), (9, 10), (10, 11), (11, 12), (9, 13), (13, 14),
-    (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)
-]
-
-
 class TrendPlot(QWidget):
     def __init__(self, title: str, unit: str):
         super().__init__()
@@ -131,7 +124,6 @@ class ResultsPage(QWidget):
         self.fps = 60.0
         self.play_clock = QElapsedTimer()
         self.play_start_frame = 0
-        self.landmark_lookup = {}
         self.monitor_window = None
         self.current_frame = 0
         self.landmarks = pd.DataFrame()
