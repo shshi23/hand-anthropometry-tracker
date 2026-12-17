@@ -154,7 +154,10 @@ class DatabasePage(QWidget):
                 self.camera_count_labels["cam_" + str(number)] = label
             column.addStretch(1)
             camera_columns.addLayout(column, 1)
-        details_root.addLayout(camera_columns, 1)
+        # Центрируем блок камер между строкой сводки и кнопками действий.
+        details_root.addStretch(1)
+        details_root.addLayout(camera_columns)
+        details_root.addStretch(1)
         actions = QHBoxLayout()
         self.export_button = QPushButton("Экспортировать данные в CSV")
         self.export_button.clicked.connect(self.export_selected)
