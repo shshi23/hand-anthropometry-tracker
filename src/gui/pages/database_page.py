@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTableWidget,
@@ -90,6 +92,23 @@ class DatabasePage(QWidget):
 
     def refresh(self):
         selected_id = self._selected_id()
+        # Однократно регистрируем в SQLite ранее обработанные сессии,
+        # чтобы база не оставалась пустой после обновления приложения.
+        known = {row["session_key"] for row in self.db.list_sessions()}
+        root = Path(__file__).resolve().parents[3]
+        processed_root = root / "data" / "processed"
+        recordings_root = root / "data" / "recordings"
+        if processed_root.is_dir():
+            for processed in processed_root.iterdir():
+                source = recordings_root / processed.name
+                if (processed.is_dir() and processed.name not in known and source.is_dir()
+                        and (processed / "merged" / "synchronized_landmarks.csv").is_file()
+                        and (processed / "metrics" / "hand_metrics.csv").is_file()):
+                    try:
+                        self.db.import_session(processed.name, source, processed)
+                    except Exception:
+                        # Не блокируем открытие базы из-за одной неполной/повреждённой сессии.
+                        pass
         sessions = self.db.list_sessions()
         self.sessions_table.setRowCount(0)
         self._session_ids = []
