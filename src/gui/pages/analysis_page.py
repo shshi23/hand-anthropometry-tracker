@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -44,10 +45,16 @@ class PipelineWorker(QThread):
     def run_command(self, command: list[str], label: str):
         self.log.emit(f"\n▶ {label}")
         self.log.emit("$ " + subprocess.list2cmdline(command))
+        # Force UTF-8 in child Python processes so Windows does not
+        # render Russian progress messages using an incompatible code page.
+        child_env = os.environ.copy()
+        child_env["PYTHONIOENCODING"] = "utf-8"
+        child_env["PYTHONUTF8"] = "1"
+        child_env["PYTHONUNBUFFERED"] = "1"
         process = subprocess.Popen(
             command, cwd=self.root, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-            errors="replace", bufsize=1
+            errors="replace", bufsize=1, env=child_env
         )
         assert process.stdout is not None
         for line in process.stdout:
