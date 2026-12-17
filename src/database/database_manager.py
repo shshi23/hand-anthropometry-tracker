@@ -88,7 +88,23 @@ class DatabaseManager:
 
     @staticmethod
     def _json(row: dict) -> str:
-        return json.dumps(row, ensure_ascii=False, allow_nan=False, default=str)
+        cleaned = {}
+        for key, value in row.items():
+            try:
+                missing = pd.isna(value)
+                if isinstance(missing, bool) and missing:
+                    value = None
+            except (TypeError, ValueError):
+                pass
+            if hasattr(value, "item"):
+                try:
+                    value = value.item()
+                except (ValueError, TypeError):
+                    pass
+            if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+                value = None
+            cleaned[str(key)] = value
+        return json.dumps(cleaned, ensure_ascii=False, allow_nan=False, default=str)
 
     @staticmethod
     def _number(value):
