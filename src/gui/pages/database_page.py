@@ -114,51 +114,47 @@ class DatabasePage(QWidget):
         sessions_layout.addWidget(self.sessions_table)
         root.addWidget(sessions_group, 2)
 
-        details_group = QGroupBox("Состав выбранной сессии")
+        details_group = QWidget()
         details_root = QVBoxLayout(details_group)
-        details_root.setContentsMargins(10, 10, 10, 10)
+        details_root.setContentsMargins(0, 4, 0, 4)
+        details_root.setSpacing(12)
         summary_row = QHBoxLayout()
         summary_row.setSpacing(8)
         self.session_name_label = QLabel("Сессия не выбрана")
-        self.session_name_label.setStyleSheet("font-weight: 700; color: #202938;")
+        self.session_name_label.setStyleSheet("font-size: 12pt; font-weight: 700; color: #202938;")
         self.status_label = QLabel("Статус: —")
         self.duration_label = QLabel("Длительность: —")
         self.fps_label = QLabel("Частота: —")
         self.frames_label = QLabel("Кадров: —")
-        for meta_label in (self.status_label, self.duration_label, self.fps_label, self.frames_label):
-            meta_label.setStyleSheet(
-                "QLabel { background: #E9EEF5; color: #26364A; "
-                "border: 1px solid #D8E0EA; border-radius: 5px; padding: 7px 9px; }"
-            )
-        summary_row.addWidget(self.session_name_label, 2)
+        for item in (self.status_label, self.duration_label, self.fps_label, self.frames_label):
+            item.setStyleSheet("QLabel { background: #E9EEF5; color: #26364A; border: 1px solid #D8E0EA; border-radius: 5px; padding: 7px 9px; }")
+        summary_row.addWidget(self.session_name_label, 1)
         summary_row.addWidget(self.status_label)
         summary_row.addWidget(self.duration_label)
         summary_row.addWidget(self.fps_label)
         summary_row.addWidget(self.frames_label)
         details_root.addLayout(summary_row)
-
-        details_row = QHBoxLayout()
-        details_row.setSpacing(12)
-
-        cameras_group = QGroupBox("Траектории по камерам")
-        cameras_layout = QVBoxLayout(cameras_group)
-        self.cameras_label = QLabel("—")
-        self.cameras_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        self.cameras_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.cameras_label.setWordWrap(True)
-        cameras_layout.addWidget(self.cameras_label)
-        details_row.addWidget(cameras_group, 1)
-
-        measurements_group = QGroupBox("Сохранённые измерения")
-        measurements_layout = QVBoxLayout(measurements_group)
-        self.measurements_label = QLabel("—")
-        self.measurements_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        self.measurements_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.measurements_label.setWordWrap(True)
-        measurements_layout.addWidget(self.measurements_label)
-        details_row.addWidget(measurements_group, 1)
-        details_root.addLayout(details_row, 1)
-
+        camera_columns = QHBoxLayout()
+        camera_columns.setSpacing(24)
+        self.camera_count_labels = {}
+        for pair in ((1, 2), (3, 4)):
+            column = QVBoxLayout()
+            column.setSpacing(14)
+            for number in pair:
+                block = QVBoxLayout()
+                block.setSpacing(5)
+                heading = QLabel("Камера " + str(number))
+                heading.setStyleSheet("font-weight: 700; color: #202938; font-size: 10pt;")
+                label = QLabel("Координатных записей: —\\nУгловые скорости суставов: —\\nЛинейные скорости ориентиров: —\\nАнтропометрические измерения: —")
+                label.setStyleSheet("color: #344256;")
+                label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                block.addWidget(heading)
+                block.addWidget(label)
+                column.addLayout(block)
+                self.camera_count_labels["cam_" + str(number)] = label
+            column.addStretch(1)
+            camera_columns.addLayout(column, 1)
+        details_root.addLayout(camera_columns, 1)
         actions = QHBoxLayout()
         self.export_button = QPushButton("Экспортировать данные в CSV")
         self.export_button.clicked.connect(self.export_selected)
@@ -171,7 +167,6 @@ class DatabasePage(QWidget):
         actions.addStretch()
         details_root.addLayout(actions)
         root.addWidget(details_group, 3)
-
         self.database_path_label = QLabel(f"Файл базы данных: {self.db.path}")
         self.database_path_label.setObjectName("pageSubtitle")
         self.database_path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
