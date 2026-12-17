@@ -153,6 +153,7 @@ class AnalysisPage(QWidget):
         root.addWidget(log_title)
         self.log_view = QTextEdit()
         self.log_view.setReadOnly(True)
+        self.log_view.setStyleSheet("QTextEdit { background-color: #FFFFFF; color: #202938; selection-background-color: #315C91; selection-color: #FFFFFF; border: 1px solid #C8D2E0; border-radius: 6px; padding: 8px; font-family: Consolas, monospace; font-size: 12px; }")
         self.log_view.setPlaceholderText("Сообщения этапов обработки появятся здесь.")
         root.addWidget(self.log_view, 1)
 
