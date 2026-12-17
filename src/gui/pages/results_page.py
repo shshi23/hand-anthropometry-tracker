@@ -8,8 +8,8 @@ import pandas as pd
 from PyQt6.QtCore import Qt, QTimer, QElapsedTimer
 from PyQt6.QtGui import QImage, QPixmap, QPainter, QPen
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
-    QSlider, QSplitter, QTableWidget, QTableWidgetItem, QMessageBox,
+    QWidget, QMainWindow, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
+    QSlider, QTableWidget, QTableWidgetItem, QMessageBox,
     QGridLayout, QSizePolicy
 )
 
@@ -82,6 +82,43 @@ class TrendPlot(QWidget):
         p.drawText(r.right()-55, r.bottom()+17, f"{xmax:.2f} с")
 
 
+
+class ResultsMonitorWindow(QMainWindow):
+    def __init__(self, page):
+        super().__init__(page)
+        self.setWindowTitle("Монитор результатов — Hand Anthropometry Tracker")
+        self.resize(1280, 820)
+        central = QWidget()
+        layout = QVBoxLayout(central)
+        layout.setContentsMargins(12, 12, 12, 12)
+        grid = QGridLayout()
+        grid.setSpacing(8)
+        self.video_labels = {}
+        for number in range(1, 5):
+            camera = f"cam_{number}"
+            label = QLabel(f"Камера {number} · нет видео")
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setMinimumSize(420, 260)
+            label.setStyleSheet("background:#17191d;color:#cbd5e1;border-radius:6px;")
+            self.video_labels[camera] = label
+            grid.addWidget(label, (number - 1) // 2, (number - 1) % 2)
+        layout.addLayout(grid, 1)
+        controls = QHBoxLayout()
+        self.play_button = QPushButton("Воспроизвести")
+        self.play_button.setEnabled(False)
+        self.play_button.clicked.connect(page.toggle_playback)
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(0, 0)
+        self.slider.setEnabled(False)
+        self.slider.valueChanged.connect(page.show_frame)
+        self.frame_label = QLabel("Кадр —")
+        controls.addWidget(self.play_button)
+        controls.addWidget(self.slider, 1)
+        controls.addWidget(self.frame_label)
+        layout.addLayout(controls)
+        self.setCentralWidget(central)
+
+
 class ResultsPage(QWidget):
     """Просмотр видео с суставными ориентирами и рассчитанных временных рядов."""
 
@@ -95,6 +132,7 @@ class ResultsPage(QWidget):
         self.play_clock = QElapsedTimer()
         self.play_start_frame = 0
         self.landmark_lookup = {}
+        self.monitor_window = None
         self.current_frame = 0
         self.landmarks = pd.DataFrame()
         self.metrics = pd.DataFrame()
@@ -136,9 +174,22 @@ class ResultsPage(QWidget):
         selectors.addSpacing(12)
         selectors.addWidget(QLabel("Ориентир:"))
         self.landmark_combo = QComboBox()
-        self.landmark_combo.addItems([str(i) for i in range(21)])
-        self.landmark_combo.setCurrentText("8")
-        self.landmark_combo.currentTextChanged.connect(self.refresh_plots)
+        landmark_names = [
+            "Запястье", "Большой палец: основание", "Большой палец: проксимальный сустав",
+            "Большой палец: дистальный сустав", "Большой палец: кончик",
+            "Указательный палец: основание", "Указательный палец: проксимальный сустав",
+            "Указательный палец: дистальный сустав", "Указательный палец: кончик",
+            "Средний палец: основание", "Средний палец: проксимальный сустав",
+            "Средний палец: дистальный сустав", "Средний палец: кончик",
+            "Безымянный палец: основание", "Безымянный палец: проксимальный сустав",
+            "Безымянный палец: дистальный сустав", "Безымянный палец: кончик",
+            "Мизинец: основание", "Мизинец: проксимальный сустав",
+            "Мизинец: дистальный сустав", "Мизинец: кончик"
+        ]
+        for landmark_id, name in enumerate(landmark_names):
+            self.landmark_combo.addItem(name, landmark_id)
+        self.landmark_combo.setCurrentIndex(8)
+        self.landmark_combo.currentIndexChanged.connect(self.refresh_plots)
         selectors.addWidget(self.landmark_combo)
         selectors.addSpacing(12)
         selectors.addWidget(QLabel("Сустав:"))
@@ -147,60 +198,32 @@ class ResultsPage(QWidget):
         selectors.addWidget(self.angle_combo, 1)
         root.addLayout(selectors)
 
-        split = QSplitter(Qt.Orientation.Horizontal)
-        left = QWidget()
-        lv = QVBoxLayout(left)
-        lv.setContentsMargins(0, 0, 0, 0)
-        video_grid = QGridLayout()
-        video_grid.setSpacing(6)
-        self.video_labels = {}
-        for number in range(1, 5):
-            camera_id = f"cam_{number}"
-            label = QLabel(f"Камера {number} · нет видео")
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            label.setMinimumSize(220, 150)
-            label.setStyleSheet("background:#17191d;color:#cbd5e1;border-radius:6px;")
-            self.video_labels[camera_id] = label
-            video_grid.addWidget(label, (number-1)//2, (number-1)%2)
-        lv.addLayout(video_grid, 1)
-        playback = QHBoxLayout()
-        self.play_button = QPushButton("Воспроизвести")
-        self.play_button.setEnabled(False)
-        self.play_button.clicked.connect(self.toggle_playback)
-        self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.setRange(0, 0)
-        self.slider.setEnabled(False)
-        self.slider.valueChanged.connect(self.show_frame)
-        self.frame_label = QLabel("Кадр —")
-        playback.addWidget(self.play_button)
-        playback.addWidget(self.slider, 1)
-        playback.addWidget(self.frame_label)
-        lv.addLayout(playback)
 
-        right = QWidget()
-        rv = QVBoxLayout(right)
-        rv.setContentsMargins(0, 0, 0, 0)
-        self.status = QLabel()
+        actions = QHBoxLayout()
+        self.open_monitor_button = QPushButton("Открыть монитор видео")
+        self.open_monitor_button.clicked.connect(self.open_monitor)
+        actions.addWidget(self.open_monitor_button)
+        actions.addStretch()
+        root.addLayout(actions)
+
+        self.status = QLabel("Выберите обработанную сессию.")
         self.status.setObjectName("statusLabel")
-        rv.addWidget(self.status)
+        root.addWidget(self.status)
+
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Параметр", "Значение"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setStyleSheet("QTableWidget { background-color: #FFFFFF; alternate-background-color: #F4F6FA; color: #202938; gridline-color: #D9E0EA; border: 1px solid #C8D2E0; selection-background-color: #DCE8F7; selection-color: #202938; } QHeaderView::section { background-color: #E8EDF4; color: #202938; font-weight: 600; padding: 7px; border: 1px solid #D3DBE6; }")
         self.table.setAlternatingRowColors(True)
-        self.table.setMaximumHeight(205)
-        rv.addWidget(self.table)
+        self.table.setMinimumHeight(190)
+        root.addWidget(self.table)
+
         self.speed_plot = TrendPlot("Скорость выбранного ориентира", "px/s")
         self.angle_plot = TrendPlot("Угол выбранного сустава", "град")
         self.angular_plot = TrendPlot("Угловая скорость сустава", "град/с")
-        rv.addWidget(self.speed_plot, 1)
-        rv.addWidget(self.angle_plot, 1)
-        rv.addWidget(self.angular_plot, 1)
-        split.addWidget(left)
-        split.addWidget(right)
-        split.setStretchFactor(0, 3)
-        split.setStretchFactor(1, 2)
-        root.addWidget(split, 1)
+        root.addWidget(self.speed_plot, 1)
+        root.addWidget(self.angle_plot, 1)
+        root.addWidget(self.angular_plot, 1)
 
     def refresh_sessions(self):
         current = self.session_combo.currentData()
@@ -255,13 +278,30 @@ class ResultsPage(QWidget):
                 self.landmark_lookup.setdefault(key, {})[int(row.landmark_id)] = (
                     int(round(float(row.x_px))), int(round(float(row.y_px)))
                 )
-        angles = [c for c in self.metrics.columns if c.endswith("_flexion_deg")]
+        angles = [column for column in self.metrics.columns if column.endswith("_flexion_deg")]
+        self.angle_names = {
+            "thumb_mcp_flexion_deg": "Большой палец — пястно-фаланговый сустав",
+            "thumb_ip_flexion_deg": "Большой палец — межфаланговый сустав",
+            "index_mcp_flexion_deg": "Указательный палец — пястно-фаланговый сустав",
+            "index_pip_flexion_deg": "Указательный палец — проксимальный межфаланговый сустав",
+            "index_dip_flexion_deg": "Указательный палец — дистальный межфаланговый сустав",
+            "middle_mcp_flexion_deg": "Средний палец — пястно-фаланговый сустав",
+            "middle_pip_flexion_deg": "Средний палец — проксимальный межфаланговый сустав",
+            "middle_dip_flexion_deg": "Средний палец — дистальный межфаланговый сустав",
+            "ring_mcp_flexion_deg": "Безымянный палец — пястно-фаланговый сустав",
+            "ring_pip_flexion_deg": "Безымянный палец — проксимальный межфаланговый сустав",
+            "ring_dip_flexion_deg": "Безымянный палец — дистальный межфаланговый сустав",
+            "little_mcp_flexion_deg": "Мизинец — пястно-фаланговый сустав",
+            "little_pip_flexion_deg": "Мизинец — проксимальный межфаланговый сустав",
+            "little_dip_flexion_deg": "Мизинец — дистальный межфаланговый сустав",
+        }
         self.angle_combo.blockSignals(True)
         self.angle_combo.clear()
-        self.angle_combo.addItems(angles)
+        for column in angles:
+            self.angle_combo.addItem(self.angle_names.get(column, column), column)
         self.angle_combo.blockSignals(False)
         self.open_camera()
-        self.status.setText(f"Загружена сессия {root.name}")
+        self.status.setText(f"Результаты: {root.name}")
 
     def refresh_selected_camera(self, _):
         if self.root_dir:
@@ -295,13 +335,22 @@ class ResultsPage(QWidget):
         self.playback_interval_ms = 5
         self.decoder_next_index = {camera: 0 for camera in self.caps}
         self.current_frame = 0
-        self.slider.blockSignals(True)
-        self.slider.setRange(0, max(0, self.frame_count - 1))
-        self.slider.setValue(0)
-        self.slider.setEnabled(self.frame_count > 0)
-        self.slider.blockSignals(False)
-        self.play_button.setEnabled(self.frame_count > 0)
+        if self.monitor_window is None:
+            self.monitor_window = ResultsMonitorWindow(self)
+        self.monitor_window.slider.blockSignals(True)
+        self.monitor_window.slider.setRange(0, max(0, self.frame_count - 1))
+        self.monitor_window.slider.setValue(0)
+        self.monitor_window.slider.setEnabled(self.frame_count > 0)
+        self.monitor_window.slider.blockSignals(False)
+        self.monitor_window.play_button.setEnabled(self.frame_count > 0)
         self.show_frame(0)
+
+    def open_monitor(self):
+        if self.monitor_window is None:
+            self.monitor_window = ResultsMonitorWindow(self)
+        self.monitor_window.show()
+        self.monitor_window.raise_()
+        self.monitor_window.activateWindow()
 
     def _release_video(self):
         self.timer.stop()
@@ -309,19 +358,20 @@ class ResultsPage(QWidget):
             cap.release()
         self.caps.clear()
         self.decoder_next_index.clear()
-        self.play_button.setText("Воспроизвести")
-        self.play_button.setEnabled(False)
+        if self.monitor_window is not None:
+            self.monitor_window.play_button.setText("Воспроизвести")
+            self.monitor_window.play_button.setEnabled(False)
 
     def toggle_playback(self):
         if not self.caps: return
         if self.timer.isActive():
             self.timer.stop()
-            self.play_button.setText("Воспроизвести")
+            self.monitor_window.play_button.setText("Воспроизвести")
         else:
             self.play_start_frame = self.current_frame
             self.play_clock.start()
             self.timer.start(self.playback_interval_ms)
-            self.play_button.setText("Пауза")
+            self.monitor_window.play_button.setText("Пауза")
 
     def next_frame(self):
         if not self.caps:
@@ -336,7 +386,7 @@ class ResultsPage(QWidget):
             self.slider.blockSignals(False)
         if target >= self.frame_count - 1:
             self.timer.stop()
-            self.play_button.setText("Воспроизвести")
+            self.monitor_window.play_button.setText("Воспроизвести")
 
     def show_frame(self, index, seek=True):
         if not self.caps: return
@@ -366,11 +416,14 @@ class ResultsPage(QWidget):
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             hh, ww, ch = rgb.shape
             image = QImage(rgb.data, ww, hh, ch*ww, QImage.Format.Format_RGB888).copy()
-            label = self.video_labels[camera]
+            label = self.monitor_window.video_labels[camera]
             label.setPixmap(QPixmap.fromImage(image).scaled(
                 label.size(), Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation))
-        self.frame_label.setText(f"Кадр {self.current_frame+1}/{self.frame_count}")
+        self.monitor_window.frame_label.setText(f"Кадр {self.current_frame+1}/{self.frame_count}")
+        self.monitor_window.slider.blockSignals(True)
+        self.monitor_window.slider.setValue(self.current_frame)
+        self.monitor_window.slider.blockSignals(False)
         if seek or not self.timer.isActive():
             self.update_metrics(self.camera_combo.currentText())
             self.refresh_plots()
@@ -391,9 +444,9 @@ class ResultsPage(QWidget):
             value = row.get(column)
             if pd.notna(value):
                 self._add_metric(label, f"{float(value):.2f} px")
-        angle = self.angle_combo.currentText()
+        angle = self.angle_combo.currentData()
         if angle and angle in row and pd.notna(row[angle]):
-            self._add_metric(angle, f"{float(row[angle]):.2f}°")
+            self._add_metric(self.angle_names.get(angle, angle), f"{float(row[angle]):.2f}°")
 
     def _add_metric(self, label, value):
         n = self.table.rowCount()
@@ -410,8 +463,8 @@ class ResultsPage(QWidget):
         if self.root_dir is None or self.metrics.empty: return
         camera = self.camera_combo.currentText()
         frame = self.current_frame
-        landmark = int(self.landmark_combo.currentText())
-        angle = self.angle_combo.currentText()
+        landmark = int(self.landmark_combo.currentData())
+        angle = self.angle_combo.currentData()
 
         vel = self.velocities[(self.velocities.camera == camera) &
                               (self.velocities.landmark_id == landmark)].sort_values("sync_index")
@@ -441,3 +494,6 @@ class ResultsPage(QWidget):
 
     def shutdown(self):
         self._release_video()
+        if self.monitor_window is not None:
+            self.monitor_window.close()
+            self.monitor_window = None
