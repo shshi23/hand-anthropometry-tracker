@@ -16,7 +16,8 @@ from PyQt6.QtGui import QCursor
 from src.gui.pages.dashboard_page import DashboardPage
 from src.gui.pages.placeholder_page import PlaceholderPage
 from src.gui.pages.capture_page import CapturePage
-from src.gui.pages.placeholder_page import AnalysisPage
+from src.gui.pages.analysis_page import AnalysisPage
+from src.gui.pages.results_page import ResultsPage
 
 
 class MainWindow(QMainWindow):
@@ -79,13 +80,8 @@ class MainWindow(QMainWindow):
         self.analysis_page = AnalysisPage()
         self.pages.addWidget(self.analysis_page)
 
-        self.pages.addWidget(
-            PlaceholderPage(
-                "Результаты",
-                "Просмотр видеозаписей, траекторий, "
-                "скоростей и суставных углов."
-            )
-        )
+        self.results_page = ResultsPage()
+        self.pages.addWidget(self.results_page)
 
         self.pages.addWidget(
             PlaceholderPage(
@@ -148,4 +144,5 @@ class MainWindow(QMainWindow):
 
         self.capture_page.shutdown()
         self.analysis_page.shutdown()
+        self.results_page.shutdown()
         event.accept()
