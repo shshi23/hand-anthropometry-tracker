@@ -7,7 +7,7 @@ from PyQt6.QtGui import QPalette, QColor
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTableWidget,
     QTableWidgetItem, QHeaderView, QMessageBox, QFileDialog, QGroupBox,
-    QSplitter, QAbstractItemView
+    QAbstractItemView
 )
 
 from src.database.database_manager import DatabaseManager
@@ -42,9 +42,6 @@ class DatabasePage(QWidget):
         self.refresh_button.clicked.connect(self.refresh)
         header.addWidget(self.refresh_button, 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(header)
-
-        main_splitter = QSplitter(Qt.Orientation.Vertical)
-        main_splitter.setChildrenCollapsible(False)
 
         sessions_group = QGroupBox("Экспериментальные сессии")
         sessions_layout = QVBoxLayout(sessions_group)
@@ -115,7 +112,7 @@ class DatabasePage(QWidget):
         self.sessions_table.setPalette(palette)
         self.sessions_table.itemSelectionChanged.connect(self.show_selected)
         sessions_layout.addWidget(self.sessions_table)
-        main_splitter.addWidget(sessions_group)
+        root.addWidget(sessions_group, 2)
 
         details_group = QGroupBox("Состав выбранной сессии")
         details_root = QVBoxLayout(details_group)
@@ -125,8 +122,8 @@ class DatabasePage(QWidget):
         self.session_summary.setWordWrap(True)
         details_root.addWidget(self.session_summary)
 
-        details_splitter = QSplitter(Qt.Orientation.Horizontal)
-        details_splitter.setChildrenCollapsible(False)
+        details_row = QHBoxLayout()
+        details_row.setSpacing(12)
 
         cameras_group = QGroupBox("Траектории по камерам")
         cameras_layout = QVBoxLayout(cameras_group)
@@ -135,7 +132,7 @@ class DatabasePage(QWidget):
         self.cameras_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.cameras_label.setWordWrap(True)
         cameras_layout.addWidget(self.cameras_label)
-        details_splitter.addWidget(cameras_group)
+        details_row.addWidget(cameras_group, 1)
 
         measurements_group = QGroupBox("Сохранённые измерения")
         measurements_layout = QVBoxLayout(measurements_group)
@@ -144,10 +141,8 @@ class DatabasePage(QWidget):
         self.measurements_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.measurements_label.setWordWrap(True)
         measurements_layout.addWidget(self.measurements_label)
-        details_splitter.addWidget(measurements_group)
-        details_splitter.setStretchFactor(0, 1)
-        details_splitter.setStretchFactor(1, 1)
-        details_root.addWidget(details_splitter, 1)
+        details_row.addWidget(measurements_group, 1)
+        details_root.addLayout(details_row, 1)
 
         actions = QHBoxLayout()
         self.export_button = QPushButton("Экспортировать данные в CSV")
@@ -160,11 +155,7 @@ class DatabasePage(QWidget):
         actions.addWidget(self.delete_button)
         actions.addStretch()
         details_root.addLayout(actions)
-        main_splitter.addWidget(details_group)
-        main_splitter.setStretchFactor(0, 2)
-        main_splitter.setStretchFactor(1, 3)
-        main_splitter.setSizes([300, 430])
-        root.addWidget(main_splitter, 1)
+        root.addWidget(details_group, 3)
 
         self.database_path_label = QLabel(f"Файл базы данных: {self.db.path}")
         self.database_path_label.setObjectName("pageSubtitle")
