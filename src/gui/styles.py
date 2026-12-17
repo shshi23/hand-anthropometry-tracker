@@ -10,6 +10,29 @@ QWidget {
     color: #202938;
 }
 
+/* Основной стиль кнопок */
+QPushButton {
+    background-color: #315C91;
+    color: #FFFFFF;
+    border: 1px solid #315C91;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background-color: #416FA8;
+    border-color: #416FA8;
+}
+QPushButton:pressed {
+    background-color: #244A78;
+    border-color: #244A78;
+}
+QPushButton:disabled {
+    background-color: #D7DEE8;
+    color: #78869A;
+    border-color: #D7DEE8;
+}
+
 /* Выпадающие списки */
 QComboBox {
     background-color: #FFFFFF;
