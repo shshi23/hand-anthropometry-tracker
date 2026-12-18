@@ -269,8 +269,8 @@ class CameraWorker(threading.Thread):
         self.recorded_frame_index = self.frames_recorded
         self.frames_duplicated += int(duplicate)
         if self.first_recorded_ns is None:
-            self.first_recorded_ns = source_ts
-        self.last_recorded_ns = source_ts
+            self.first_recorded_ns = ts
+        self.last_recorded_ns = ts
         if self.frames_recorded % CSV_FLUSH_EVERY == 0:
             self.csv_file.flush()
 
